@@ -109,11 +109,23 @@ template<bool plain,Bindings mode> inline const std::shared_ptr<const Atlas>& ar
             }
             (*a)[y*side*tiles+x+side*pad]=cross;
             if constexpr(moon){
-                float bevel=std::max(std::abs(u)-39,std::abs(v)-56);
-                bevel=std::max(bevel,(std::abs(u)+std::abs(v)-69)*.7071f);
-                U jewelColor=bevel>3?0:bevel>-3?rgba(9,32,23):
-                    bevel>-15?(v<-std::abs(u)?rgba(211,255,174):u<0?rgba(63,245,72):rgba(1,123,43)):
-                    rgba(15+light*57,164+light*91,32+light*44);
+                // A six-sided stone cut on the rising diagonal. Shade each
+                // facet in local coordinates without depending on another ROM.
+                const float edgeX=std::abs(u), edgeY=std::abs(v);
+                const float diagonal=(std::abs(u+v)-57.f)*.70710678f;
+                const float cut=std::max({edgeX-56,edgeY-56,diagonal});
+                U jewelColor=0;
+                if(cut<4)jewelColor=rgba(2,15,6,235);
+                if(cut<-3){
+                    const float glow=std::clamp(1.f-std::abs(u+v)/52,0.f,1.f);
+                    const bool upper=u+v<0;
+                    const bool longFace=diagonal>=std::max(edgeX,edgeY)-56;
+                    if(cut<-21)jewelColor=rgba(4+14*glow,176+61*glow,4+9*glow);
+                    else if(longFace)jewelColor=upper?rgba(90,255,26):rgba(0,114,3);
+                    else if(edgeY>edgeX)jewelColor=v<0?rgba(26,254,6):rgba(0,74,4);
+                    else jewelColor=u<0?rgba(10,214,2):rgba(0,84,4);
+                    if(cut<-18 && cut>=-22 && upper)jewelColor=rgba(97,255,45);
+                }
                 (*a)[y*side*tiles+x+side*gem]=jewelColor;
             }
             for(int slot=0;slot<int(pad);++slot){

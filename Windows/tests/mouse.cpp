@@ -22,5 +22,22 @@ int main(){
         assert(m.direct && std::abs(m.radians(true,gain)-20*desktop::Mouse::radiansPerCount*gain)<1e-6);
         assert(m.radians(true,gain)==0 && m.radians(false,gain)<0);
     }
+    desktop::Mouse m;
+    m.sample(740,-20,false);
+    auto yaw=m.targetAngle(true,0,1,42,200);
+    auto pitch=m.targetAngle(false,0,1,42,200);
+    assert(yaw==((-740*20)&65535) && pitch==400);
+    for(int i=201;i<221;++i){
+        m.sample(0,0,false);
+        assert(m.targetAngle(true,155,1,42,i)==yaw);
+        assert(m.targetAngle(false,900,1,42,i)==pitch);
+    }
+    m.sample(-740,20,false);
+    assert(m.targetAngle(true,222,1,42,221)==0);
+    assert(m.targetAngle(false,222,1,42,221)==0);
+    m.sample(0,0,true);
+    assert(m.targetAngle(true,87,1,42,222)==87);
+    assert(m.targetAngle(true,89,1,43,223)==89);
+    assert(m.targetAngle(true,91,1,43,228)==91);
     puts("Mouse displacement, sensitivity, release and stick handoff passed");
 }

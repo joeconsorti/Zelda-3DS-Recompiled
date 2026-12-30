@@ -31,9 +31,26 @@ static_assert(std::size(rows)==OptionCount);
 struct Options {
     int v[OptionCount]{},original[OptionCount]{};
     int operator[](Option i)const{return v[i];}
-    static const wchar_t* section(int i){return rows[i].local?game:L"Settings";}
+    static bool cameraSetting(int i){
+        return rows[i].tab==3 && (rows[i].page==18 || rows[i].page==19) ||
+               i==k_orbitDistance || i==k_cutFov;
+    }
+    static const wchar_t* section(int i){
+        return rows[i].local || (moon && cameraSetting(i)) ? game : L"Settings";
+    }
     Options(){
         const auto path=home().parent_path()/L"desktop.ini";
+        // Migrate only MM's camera. An existing OOT profile and all other
+        // user options survive. Subsequent MM edits are never reset.
+        if(moon && !GetPrivateProfileIntW(game,L"directCameraVersion",0,path.c_str())){
+            std::error_code ec;std::filesystem::create_directories(home().parent_path(),ec);
+            bool ok=!ec;
+            for(int i=0;i<OptionCount;++i)if(cameraSetting(i)){
+                const int initial=i==k_collision?1:rows[i].base;
+                if(!WritePrivateProfileStringW(game,rows[i].key,std::to_wstring(initial).c_str(),path.c_str()))ok=false;
+            }
+            if(ok)WritePrivateProfileStringW(game,L"directCameraVersion",L"1",path.c_str());
+        }
         for(int i=0;i<OptionCount;++i){
             auto& r=rows[i];
             int initial=i==k_enhanced?int(GetPrivateProfileIntW(L"Settings",rows[k_resolution].key,rows[k_resolution].base,path.c_str())>1):r.base;

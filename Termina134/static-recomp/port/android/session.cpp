@@ -648,6 +648,7 @@ struct Session {
 #ifdef TERMINA_SESSION
             auto next=MmAtlas::capture(PlusMemory{app.ram},app.frame.dekPage==Frame::Map,1);
             int hearts=next[MmAtlas::Hearts];
+            snapshot.twoHeartRows=hearts>160 && hearts<=320;
             snapshot.compact=next[MmAtlas::Hud] && hearts>=48 && hearts<=320 && !(hearts%16);
 #endif
             const auto beforeUi=diag::now();

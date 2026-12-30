@@ -58,12 +58,18 @@ def change(text,old,new):
 
 if unit=='fresh.cpp':
  s=change(s,'MM3D::CameraResponse::Prepare(r,c.fp);','''if(desktop::mouse.direct){
-                // Signed binary angles. Bypass the native half-step for both
-                // displacement and release, leaving controller settings intact.
+                // Rev 1 keeps the polar camera angles in the aligned word
+                // at SP+4. Feed absolute angles before pitch limits and wall
+                // tests. Leave both native velocity fields at zero, including
+                // on the last mouse frame before switching to a controller.
                 const bool yaw=pc==MM3D::CameraResponse::Retail.yaw;
-                const int delta=desktop::mouse.binaryAngle(yaw,MM3D::CameraResponse::sensitivity.load());
-                r[0]=U(-delta);
-                r[2]=65536u;
+                if(r[13]>0xfffffff7u || !b.ram.at(r[13]+4,4))return bad_memory;
+                const U packed=b.ram.get(r[13]+4),shift=yaw?16:0;
+                const U target=desktop::mouse.targetAngle(yaw,int16_t(packed>>shift),
+                    MM3D::CameraResponse::sensitivity.load(),r[4],b.presents);
+                b.ram.put(r[13]+4,(packed&~(65535u<<shift))|(target<<shift));
+                r[0]=r[1]=0;
+                r[2]=1;
                 c.fp[0]=std::bit_cast<U>(1.f);
             }else MM3D::CameraResponse::Prepare(r,c.fp);''')
  s=change(s,'b.audio.mixer.render(samples.data(),1600);','''b.audio.mixer.render(samples.data(),1600);

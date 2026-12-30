@@ -44,7 +44,7 @@ static void locationBanner(){
             banner.anchor(p,f,d,sx);
             assert(banner.active==(i<3));
             near(p.projection[1][3],i<3?1.f:sx);
-            near(p.projection[1][0],-.005f*sx);
+            near(p.projection[1][0],-.005f*(i==0?1.f:sx));
             near(p.projection[0][3],.75f);
         }
     }

@@ -708,6 +708,7 @@ struct Desktop {
         auto state=MmAtlas::capture(mem,f.dekPage==Frame::Map,1);
         if(!options[desktop::k_atlas])state[MmAtlas::Screen]=0;
         int hearts=state[MmAtlas::Hearts];
+        hud.twoHeartRows=hearts>160 && hearts<=320;
         hud.compact=atlas&&!atlasFailed&&state[MmAtlas::Hud]&&hearts>=48&&hearts<=320&&!(hearts%16);
         auto status=MmOverlay::compose(f,hud);
         state[MmAtlas::Hud]=int(status.compactHud);

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include "interpolation.hpp"
-#include "game_budget.hpp"
 #include <mutex>
 
 namespace saria::port {
@@ -54,7 +53,6 @@ class Presentation {
     bool ready{},active{},haveFrame{};
     Frame previous,current;
     SampleClock time;
-    GameBudget budget;
     Interpolator motion;
 public:
     struct Output {
@@ -96,7 +94,7 @@ public:
     // Consumer only, also called before blocking on pause.
     void clear(){
         previous={};current={};motion.release();time.reset();
-        haveFrame=active=false;budget={};
+        haveFrame=active=false;
     }
     Output next(int64_t now,int64_t interval,bool enabled=true){
         bool start=false,continuous=false,endpoint=false;
@@ -106,12 +104,6 @@ public:
             if(observed!=epoch){
                 clear();
                 observed=epoch;
-            }
-            if(!enabled)budget={};
-            else if(!budget.allow(now,sequence)){
-                enabled=false;
-                // Present the pending endpoint even if the previous pair is unfinished.
-                if(ready)active=false;
             }
             // At fractional refresh ratios a pulse may be partway into
             // the next pair. Carry that time instead of rounding to a pose.

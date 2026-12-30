@@ -12,12 +12,18 @@
 #include <bit>
 #include <unordered_map>
 
+#ifdef _WIN32
+#include "mm_pixel_cache.hpp"
+#endif
 namespace saria::port {
 // CMB10 uses separate selection, shape and palette calls. The visible
 // primitive is submitted from 5e9484, not during construction at 5ea1c8.
 // The MM adapter owns no presentation resources. Output uses the same Frame,
 // immutable Geometry and Vulkan Device as Saria's renderer.
 struct MmScene {
+#ifdef _WIN32
+    MmPixelCache livePixels;
+#endif
     MmFog fog;
     MmView view;
     bool sampledView{};
@@ -66,6 +72,9 @@ struct MmScene {
     std::unique_ptr<SceneStream> stream;
     void trim(){
         cache.clear();order.clear();
+#ifdef _WIN32
+        livePixels.clear();
+#endif
         if(stream)stream->trim();
     }
     bool fail(const char* s){failure=s;return false;}
@@ -194,7 +203,11 @@ struct MmScene {
                 U len=layer.width*layer.height;
                 if(frame.pixels.size()+len>4194304)return fail("pattern budget");
                 layer.image=frame.pixels.size();frame.pixels.resize(layer.image+len);
+#ifdef _WIN32
+                livePixels.expand(ptr,src,layer.width,layer.height,format,frame.pixels.data()+layer.image);
+#else
                 expandPixels(src,layer.width,layer.height,format,reinterpret_cast<unsigned char*>(frame.pixels.data()+layer.image));
+#endif
                 data.formats[slot]=format;
                 ++animationReads;
             }else{

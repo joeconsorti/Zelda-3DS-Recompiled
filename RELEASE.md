@@ -18,6 +18,8 @@ Download the package for your game and platform below. Extract the entire Window
 - Keyboard, mouse and XInput on Windows, with touch and controller support on Android.
 - Optional movement assists, dialogue speed choices, local diagnostics and runtime recovery.
 
+On Windows, Majora’s Mask resets its camera and mouse sensitivity settings once on first launch. Your Ocarina of Time settings and both games’ save files stay in place. Majora’s Mask now keeps interpolation enabled during slow gameplay when selected.
+
 These are early builds. Windows executables are unsigned. GPU compatibility and performance vary. The checksum file covers all four downloads.
 
 ## Credits

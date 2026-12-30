@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include "mm_ui.hpp"
+#ifdef _WIN32
+#include "mm_pixel_cache.hpp"
+#endif
 namespace saria::port {
 // The menu renderer issues sprites in batches with four rows per quad,
 // texture coordinate rows counted down from the end of a 96-row bank.
 // The prior batch is flushed *inside* the texture setter before it returns.
 struct MmSprites {
+#ifdef _WIN32
+    MmPixelCache livePixels;
+#endif
     struct Texture {U source{},width{},height{},format{};} current,pending;
     U batches{},sprites{},modulate=0xffffffff;
     // GL components and the SDK's native formats have different orderings.
@@ -65,7 +71,11 @@ struct MmSprites {
                 if(!bytes || !data || f.pixels.size()+w*h>4194304)return false;
                 d.params.texel=f.pixels.size();
                 f.pixels.resize(f.pixels.size()+w*h);
+#ifdef _WIN32
+                livePixels.expand(ptr,data,w,h,format,f.pixels.data()+d.params.texel);
+#else
                 expandPixels(data,w,h,format,reinterpret_cast<unsigned char*>(f.pixels.data()+d.params.texel));
+#endif
                 f.images.push_back({ptr,w,h,d.params.texel,format});
             }
         }

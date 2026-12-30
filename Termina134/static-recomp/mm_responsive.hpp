@@ -47,7 +47,12 @@ struct LocationBanner {
     }
     void anchor(Draw::Constants& p,const Frame& f,const Draw& d,float sx){
         active=belongs(f,d);
-        if(active)for(int i=0;i<4;++i)
+        if(!active || sx<=0)return;
+        // Widen the untextured strip alone. Lettering stays at the authored
+        // size and follows the left edge of the game viewport.
+        if(!d.params.width){
+            for(float& v:p.projection[1])v/=sx;
+        }else for(int i=0;i<4;++i)
             p.projection[1][i]+=(1-sx)*p.projection[3][i];
     }
 };

@@ -702,15 +702,22 @@ void particles(){
 }
 
 void policyChecks(){
-    GameBudget budget;
-    constexpr int64_t dt=100000000;
-    Wide frames=0;
-    for(int i=0;i<=100;++i){
-        if(i)frames+=i<=70?2:3;
-        assert(budget.allow(dt*(i+1),frames)==(i<70 || i>=100));
+    // A long run below the nominal game rate must not silently override
+    // the player's interpolation setting. Exercise real submit/present pairs.
+    for (bool enabled : {false,true}) {
+        Presentation stream;
+        int generated=0;
+        for (int pulse=0;pulse<120*15;++pulse) {
+            if (pulse%6==0) {
+                auto input=pose(float(pulse/6));
+                assert(stream.submit(input,2*(pulse/6)));
+            }
+            auto sample=stream.next(1000000000ll+pulse*1000000000ll/120,8333333,enabled);
+            if (!enabled) assert(!sample.generated);
+            if (pulse>=120*12 && sample.generated) ++generated;
+        }
+        assert(enabled ? generated>=120 : generated==0);
     }
-    for(int i=0;i<45;++i)assert(budget.allow(dt*(102+i),frames+=2));
-    for(int i=0;i<40;++i)assert(budget.allow(dt*(147+i),frames+=3));
     SceneFade fade;
     auto f=pose(0);
     Draw plate{};
@@ -739,7 +746,7 @@ void policyChecks(){
     page.f=1;c.update(page,1,8,3,1);assert(page.f==1);
     RevealClock::mode=2;c.update(page,1,8,4,1);assert(page.f==4096);
     RevealClock::mode=0;
-    std::puts("Transition cover, sustained slowdown, recovery and dialogue clocks passed");
+    std::puts("Transition cover, sustained 20 Hz interpolation and dialogue clocks passed");
 }
 void transforms(){
     auto a=pose(0),b=pose(8);

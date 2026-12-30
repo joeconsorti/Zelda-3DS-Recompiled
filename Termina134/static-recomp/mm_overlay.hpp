@@ -18,6 +18,7 @@ struct MmOverlay {
         Anchor face[4]={{367.8f,141.12f,17.688f},{352,156.9f,17.688f},
                         {352,125.34f,17.688f},{336.2f,141.12f,17.688f}};
         Anchor padRight{49,176,16};
+        bool twoHeartRows=false;
         Anchor shoulder[2]={{38,125,16},{362,125,16}};
         float mapSize=.435f,mapOpacity=.86f;
         bool touch=false,padVisible=true,touchControls=false,compact=false,atlas=false,actions=false,vanilla=false;
@@ -320,7 +321,7 @@ struct MmOverlay {
         const bool physical=!layout.touch&&!layout.touchControls;
         // Controller shortcuts share OOT3D's upper-left anchor. Touch
         // controls continue to follow the editable Android pad.
-        const Anchor padRight=physical?Anchor{44,52,15}:layout.padRight;
+        const Anchor padRight=physical?Anchor{44,layout.twoHeartRows?61.f:52.f,15}:layout.padRight;
         const U padMarker=layout.touch?Frame::faceOverlay:Frame::hudTL;
         float actionAlpha[2]{};
         size_t actionLayer=n;
