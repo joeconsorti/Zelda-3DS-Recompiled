@@ -19,19 +19,32 @@ struct Meadow {
         U rule,ground;
         bool maze{};
         bool mixed{},shore{},opening{};
-        // The mounted prologue's floor is authored in tenths of a world
-        // unit. Separate that uniform scale before taking a rigid inverse.
-        // Use the same factor for every pose, including interpolated views,
-        // so the placement cache and the mist grid share stable coordinates.
-        float terrainUnits(OOT3D::Interpolation::Math::Matrix& model)const{
-            if(!opening)return 1.f;
-            for(unsigned r=0;r<3;++r){
-                double norm=0;
-                for(unsigned c=0;c<3;++c)norm+=model[r][c]*model[r][c];
-                if(!(std::abs(norm-.01)<.0001))return 1.f;
+        // The ride and the chase reuse one floor mesh at different scales.
+        // Split the local scales from the columns of view * model before
+        // taking a rigid inverse. Snap to the authored units so camera motion
+        // and interpolated poses cannot jitter or re-key the placement grid.
+        using Units=std::array<float,3>;
+        Units terrainUnits(OOT3D::Interpolation::Math::Matrix& model)const{
+            constexpr Units identity{1,1,1};
+            if(!opening)return identity;
+            constexpr Units ride{.1f,.1f,.1f},chase{.075f,.1f,.3f};
+            auto matches=[&](const Units& scale){
+                for(unsigned c=0;c<3;++c){
+                    double norm=0;
+                    for(unsigned r=0;r<3;++r)norm+=model[r][c]*model[r][c];
+                    double expected=double(scale[c])*scale[c];
+                    if(!(std::abs(norm-expected)<.01*expected))return false;
+                }
+                return true;
+            };
+            const Units scale=matches(ride)?ride:matches(chase)?chase:identity;
+            if(scale!=identity){
+                for(unsigned c=0;c<3;++c){
+                    const double inverse=scale[c]==.1f?10.:1./scale[c];
+                    for(unsigned r=0;r<3;++r)model[r][c]*=inverse;
+                }
             }
-            for(unsigned r=0;r<3;++r)for(unsigned c=0;c<3;++c)model[r][c]*=10.;
-            return .1f;
+            return scale;
         }
         bool usesTerrainTint()const{return key==nullptr;}
         float coverage(float u,float v,const unsigned char* rgb)const{
@@ -164,7 +177,8 @@ struct Meadow {
     // in the pinned Rev 1 scene, separately from the blade catalog.
     std::unordered_map<U,bool> fogFloors;
     std::unordered_map<U,Source> sources;
-    std::map<std::tuple<const Geometry*,U,U,U,U>,Patch> patches;
+    using PatchKey=std::tuple<const Geometry*,U,U,U,U,Source::Units>;
+    std::map<PatchKey,Patch> patches;
     std::vector<Batch> batches;
     // Patches live in stable map nodes until the next prepare().
     std::vector<Patch*> pending;
@@ -312,9 +326,6 @@ struct Meadow {
             const Source bare{};
             const auto& source=found==sources.end()?bare:found->second;
             const auto& mesh=frame.meshes[d.mesh-1];
-            Patch scratch;
-            auto& patch=mist?scratch:patches[{mesh.get(),d.first,d.firstIndex,d.count,p.texel}];
-            patch.owner=mesh;
             const auto* data=frame.pixels.data()+materialAt(p.flags);
             MaterialData::Layer layer;
             std::memcpy(&layer,data+layerStart,sizeof(layer));
@@ -342,7 +353,11 @@ struct Meadow {
             for(unsigned r=0;r<3;r++)for(unsigned c=0;c<4;c++)
                 camera[r][c]=std::bit_cast<float>(data[cameraIndex+4*r+c]);
             model=Math::Multiply(camera,model);
-            const float units=source.terrainUnits(model);
+            const auto units=source.terrainUnits(model);
+            const PatchKey key{mesh.get(),d.first,d.firstIndex,d.count,p.texel,units};
+            Patch scratch;
+            auto& patch=mist?scratch:patches[key];
+            patch.owner=mesh;
             using World=std::array<std::array<float,4>,3>;
             const World world=mist?mist->world(model):World{};
             if constexpr(requires(Terrain& t){t.material;})if(mist)mist->material=p.texel;
@@ -357,7 +372,7 @@ struct Meadow {
                         if(source.usesTerrainTint())for(U c=0;c<3;c++)sum[c]+=v.color[c];
                         auto uv=((layer.sampling>>16)&255)==1?v.uv1:v.uv;
                         auto coord=[&](const float* row){return row[0]*uv[0]+row[1]*uv[1]+row[3];};
-                        tri[j]={units*v.position[0],units*v.position[1],units*v.position[2],
+                        tri[j]={units[0]*v.position[0],units[1]*v.position[1],units[2]*v.position[2],
                                 coord(layer.matrix[0]),coord(layer.matrix[1])};
                     }
                     if(mist)mist->add(tri,world,mask,source.shore);
@@ -373,7 +388,7 @@ struct Meadow {
                 std::vector<Blades::Triangle> unused;
                 capture(unused);
                 if constexpr(requires(Terrain& t,Patch& p){t.includeRoots(p,world,false);}){
-                    auto it=patches.find({mesh.get(),d.first,d.firstIndex,d.count,p.texel});
+                    auto it=patches.find(key);
                     if(it!=patches.end())mist->includeRoots(it->second,world,source.shore);
                 }
                 continue;

@@ -53,17 +53,34 @@ int main(int argc,char** argv){
         if(source.opening){
             assert(total>.35*p.w*p.h && total<.6*p.w*p.h);
             namespace Math=OOT3D::Interpolation::Math;
-            for(double camera:{-630.,345.,1250.}){
-                auto model=Math::Identity();
-                for(int axis=0;axis<3;++axis)model[axis][axis]=.1;
-                model[2][3]=-camera;
-                const auto scale=source.terrainUnits(model);
-                assert(std::abs(scale-.1)<1e-6);
-                assert(std::abs(Math::InverseRigid(model)[2][3]-camera)<1e-4);
-                // The transformed surface must still coincide with the mesh.
-                assert(std::abs(model[2][2]*(scale*9100)+model[2][3]-(910.-camera))<.001);
-                assert(source.terrainUnits(model)==1.f);
+            using Units=Meadow::Source::Units;
+            constexpr Units identity{1,1,1};
+            for(const auto units:{Units{.1f,.1f,.1f},Units{.075f,.1f,.3f}}){
+                for(double camera:{-630.,345.,1250.}){
+                    // Rotate around Y so an accidental row-wise test fails.
+                    auto model=Math::Identity();
+                    model[0][0]=.6; model[0][2]=.8;
+                    model[2][0]=-.8; model[2][2]=.6;
+                    model[0][3]=-.8*camera; model[2][3]=-.6*camera;
+                    for(int r=0;r<3;++r)for(int c=0;c<3;++c)
+                        model[r][c]*=units[c];
+                    auto original=model;
+                    const auto scale=source.terrainUnits(model);
+                    assert(scale==units);
+                    const auto eye=Math::InverseRigid(model);
+                    assert(std::abs(eye[0][3])<.001 && std::abs(eye[2][3]-camera)<.001);
+                    for(int r=0;r<3;++r){
+                        assert(model[r][3]==original[r][3]);
+                        for(int c=0;c<3;++c)
+                            assert(std::abs(model[r][c]*scale[c]-original[r][c])<1e-7);
+                    }
+                    assert(source.terrainUnits(model)==identity);
+                }
             }
+            auto other=Math::Identity();
+            other[0][0]=.075;other[1][1]=.1;other[2][2]=.2;
+            const auto unchanged=other;
+            assert(source.terrainUnits(other)==identity && other==unchanged);
         }
         ++roots;
         changed=p.offset;
