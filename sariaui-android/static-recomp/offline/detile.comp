@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#version 450
+// One invocation writes two adjacent 16-bit pixels in a 128x128 texture.
+layout(local_size_x=8,local_size_y=8) in;
+layout(std430,binding=0) readonly buffer Source {uint src[];};
+layout(std430,binding=1) writeonly buffer Destination {uint dst[];};
+void main() {
+    uint x=gl_GlobalInvocationID.x*2u,y=gl_GlobalInvocationID.y;
+    uint i=((y/8u)*16u+x/8u)*64u;
+    for(uint k=0u;k<3u;k++)
+        i|=(((x>>k)&1u)|(((y>>k)&1u)<<1u))<<(2u*k);
+    dst[y*64u+x/2u]=src[i/2u];
+}

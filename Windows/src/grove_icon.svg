@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <radialGradient id="grove" cx="50%" cy="42%" r="55%">
+    <stop stop-color="#FFAE70"/>
+    <stop offset=".5" stop-color="#782656"/>
+    <stop offset="1" stop-color="#160D31"/>
+  </radialGradient>
+  <rect width="256" height="256" rx="48" fill="url(#grove)"/>
+</svg>

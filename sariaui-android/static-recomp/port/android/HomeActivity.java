@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+package org.saria.port;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.res.*;
+import android.graphics.*;
+import android.graphics.drawable.*;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import static org.saria.port.Grove.*;
+import static android.view.ViewGroup.LayoutParams.*;
+
+public final class HomeActivity extends SettingsActivity {
+    private Grove forest;
+    private boolean opening;
+    private static final int PICK_GAME=135;
+    private final Runnable status=new Runnable(){
+        String last;
+        @Override public void run(){
+            boolean busy=GameInstall.busy;
+            root.setKeepScreenOn(busy);
+            String state=busy+"/"+GameInstall.ready+"/"+GameInstall.message;
+            if(!state.equals(last) && screen==HOME && w>0){
+                last=state;
+                show(HOME);
+            }
+            if(busy)root.postDelayed(this,350);
+        }
+    };
+    @Override void motionChanged(){forest.motion();}
+    @Override protected void onCreate(Bundle state){
+        super.onCreate(state);
+        if(state!=null){screen=state.getInt("screen");section=state.getInt("section");}
+        options=new Options(this);
+        GameInstall.start(this,null);
+        root=new FrameLayout(this);root.setBackgroundColor(INK);
+        forest=new Grove(this,options);root.addView(forest,new FrameLayout.LayoutParams(MATCH_PARENT,MATCH_PARENT));
+        root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+            if(r-l>0&&b-t>0&&(w!=r-l||h!=b-t)){
+                w=r-l;h=b-t;density=getResources().getDisplayMetrics().density;
+                root.post(()->{if(!isDestroyed())show(screen);});
+            }
+        });
+        root.setOnApplyWindowInsetsListener((v,insets)->{
+            if(android.os.Build.VERSION.SDK_INT>=28){
+                DisplayCutout cut=insets.getDisplayCutout();
+                int l=cut==null?0:cut.getSafeInsetLeft(),r=cut==null?0:cut.getSafeInsetRight();
+                int t=cut==null?0:cut.getSafeInsetTop(),b=cut==null?0:cut.getSafeInsetBottom();
+                if(safe.left!=l||safe.top!=t||safe.right!=r||safe.bottom!=b){
+                    safe.set(l,t,r,b);
+                    root.post(()->{if(!isDestroyed()&&screen==HOME&&w>0)show(HOME);});
+                }
+            }
+            return insets;
+        });
+        setContentView(root);immersive();
+    }
+    private void immersive(){
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+    }
+    @Override public void onWindowFocusChanged(boolean focus){
+        super.onWindowFocusChanged(focus);if(focus)immersive();
+    }
+    @Override protected void onSaveInstanceState(Bundle state){
+        state.putInt("screen",screen);state.putInt("section",section);super.onSaveInstanceState(state);
+    }
+    @Override protected void onResume(){
+        super.onResume();opening=false;forest.motion();
+        root.removeCallbacks(status);
+        root.post(status);
+    }
+    @Override protected void onPause(){
+        root.removeCallbacks(status);
+        super.onPause();
+    }
+    private static final int SAVE_HISTORY=4160;
+    private void saveHistory(){
+        try{
+            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
+                .putExtra(Intent.EXTRA_TITLE,"OOT3D-Report-"+System.currentTimeMillis()+".zip"),SAVE_HISTORY);
+        }catch(android.content.ActivityNotFoundException e){
+            Toast.makeText(this,"Android file picker unavailable",Toast.LENGTH_LONG).show();
+        }
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request==SAVE_HISTORY && result==RESULT_OK && data!=null && data.getData()!=null){
+            android.net.Uri dest=data.getData();
+            new Thread(()->{
+                String message;
+                try(java.io.OutputStream stream=getContentResolver().openOutputStream(dest,"wt")){
+                    if(stream==null)throw new java.io.IOException("No document stream");
+                    CrashReports.history(getApplicationContext(),stream);
+                    message="Recovery report saved";
+                }catch(java.io.IOException|RuntimeException e){message="Unable to save report";}
+                final String resultText=message;
+                runOnUiThread(()->Toast.makeText(getApplicationContext(),resultText,Toast.LENGTH_LONG).show());
+            },"Export recovery history").start();
+            return;
+        }
+        if(request==PICK_GAME && result==RESULT_OK && data!=null && data.getData()!=null)
+            GameInstall.start(this,data.getData());
+    }
+    @Override public void onBackPressed(){
+        if(screen==EDITOR)show(SETTINGS);
+        else if(screen!=HOME)show(HOME);
+        else finish();
+    }
+    @Override public boolean dispatchKeyEvent(KeyEvent e){
+        if(e.getKeyCode()==KeyEvent.KEYCODE_BUTTON_B){
+            if(e.getAction()==KeyEvent.ACTION_UP)onBackPressed();
+            return true;
+        }
+        if(screen==HOME&&e.getKeyCode()==KeyEvent.KEYCODE_BUTTON_START){
+            if(e.getAction()==KeyEvent.ACTION_UP)play();
+            return true;
+        }
+        if(e.getKeyCode()==KeyEvent.KEYCODE_BUTTON_A){
+            View target=getCurrentFocus();
+            if(target!=null&&target.isClickable()){
+                if(e.getAction()==KeyEvent.ACTION_UP&&!e.isCanceled())target.performClick();
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(e);
+    }
+    private void play(){
+        if(opening || GameInstall.busy)return;
+        if(!GameInstall.ready){
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),PICK_GAME);
+            return;
+        }
+        opening=true;
+        startActivity(new Intent(this,GameActivity.class));
+        overridePendingTransition(android.R.anim.fade_in,android.R.anim.fade_out);
+    }
+    @Override void show(int page){
+        screen=page;
+        if(root.getChildCount()>1)root.removeViews(1,root.getChildCount()-1);
+        forest.panel=page!=HOME;forest.invalidate();
+        if(page==EDITOR){editor();return;}
+        if(page==HOME)home();else panel();
+        View scene=root.getChildAt(1);
+        if(options.on("motion")&&android.animation.ValueAnimator.areAnimatorsEnabled()){
+            scene.setAlpha(0);scene.setTranslationY(dp(10));
+            scene.animate().translationY(0).alpha(1).setDuration(page==HOME?580:230)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        }
+    }
+    private final Rect safe=new Rect();
+    private void home(){
+        int available=Math.max(1,w-safe.left-safe.right),height=Math.max(1,h-safe.top-safe.bottom);
+        boolean tall=height>available;
+        int width=Math.max(1,Math.min(dp(390),Math.round(available*(tall?.88f:.475f))));
+        int bh=Math.max(dp(44),Math.min(dp(51),height/8));
+        int space=Math.min(dp(34),height/19);
+        LinearLayout menu=stack(true);
+        menu.setPadding(0,Math.min(dp(12),height/32),0,Math.min(dp(8),height/32));
+        TextView name=text("Ocarina of Time 3D",38,IVORY,true);
+        name.setLetterSpacing(.01f);
+        name.setShadowLayer(dp(8),0,dp(2),0xa400100c);
+        menu.addView(name,row(width,Math.max(1,Math.min(Math.round(width*.20f),height/6))));
+        TextView subtitle=text("RECOMPILED",12,GOLD,false);
+        subtitle.setLetterSpacing(.22f);
+        menu.addView(subtitle,row(Math.round(width*.85f),Math.max(1,Math.min(dp(24),height/11))));
+        menu.addView(new Space(this),row(1,space));
+        int bw=Math.min(dp(262),Math.round(width*.83f));
+        if(!GameInstall.ready){
+            TextView note=text(GameInstall.message,14,IVORY,false);
+            note.setLineSpacing(dp(2),1f);
+            menu.addView(note,row(width,WRAP_CONTENT));gap(menu,14);
+        }
+        if(GameInstall.busy){
+            menu.addView(new ProgressBar(this),row(dp(32),dp(32)));
+        }else{
+            menu.addView(action(GameInstall.ready?"Start game":"Choose game file",true,this::play),row(bw,bh));
+        }
+        gap(menu,height<dp(400)?5:10);
+        menu.addView(action("Settings",false,()->show(SETTINGS)),row(bw,bh));
+        gap(menu,height<dp(400)?5:10);
+        menu.addView(action("Open save folder",false,()->GameFolders.open(this,false)),row(bw,bh));
+        gap(menu,height<dp(400)?5:10);
+        menu.addView(action("Open textures folder",false,()->GameFolders.open(this,true)),row(bw,bh));
+        TextView report=text("Save report",14,GOLD,false);
+        report.setFocusable(true);
+        report.setOnClickListener(v->saveHistory());
+        menu.addView(report,row(bw,dp(48)));
+        // Fit against the actual TextPaint (including tracking), inside
+        // the padded content area. Status strings may change after layout.
+        for(int i=0;i<menu.getChildCount();i++){
+            if(!(menu.getChildAt(i) instanceof TextView))continue;
+            TextView label=(TextView)menu.getChildAt(i);
+            ViewGroup.LayoutParams cell=label.getLayoutParams();
+            if(cell.height==WRAP_CONTENT)continue; // multiline install notes
+            label.setMaxLines(1);
+            label.setHorizontallyScrolling(false);
+            int pad=Math.min(dp(10),cell.width/18);
+            label.setPadding(pad,0,pad,0);
+            int max=label==name?cell.height:Math.round(label.getTextSize());
+            label.setAutoSizeTextTypeUniformWithConfiguration(1,Math.max(2,max),1,
+                android.util.TypedValue.COMPLEX_UNIT_PX);
+        }
+        // Keep every action accessible even in compact multi-window mode.
+        ScrollView scroll=new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);scroll.addView(menu);
+        FrameLayout.LayoutParams lp=frame(width,WRAP_CONTENT,Gravity.LEFT|Gravity.TOP);
+        lp.leftMargin=safe.left+Math.max(0,Math.round(available*(tall?.5f:.27f))-width/2);
+        int bottom=tall?Math.min(dp(74),Math.round(height*.074f)):0;
+        int room=height-bottom;
+        menu.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
+                     View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+        int extra=Math.max(0,room-menu.getMeasuredHeight());
+        lp.topMargin=safe.top+(tall?extra:extra/2);
+        lp.bottomMargin=safe.bottom+bottom;
+        root.addView(scroll,lp);
+    }
+}
