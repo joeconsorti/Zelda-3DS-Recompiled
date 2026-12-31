@@ -207,7 +207,7 @@ public final class HomeActivity extends SettingsActivity {
         gap(menu,height<dp(400)?5:10);
         menu.addView(action("Open save folder",false,()->GameFolders.open(this,false)),row(bw,bh));
         gap(menu,height<dp(400)?5:10);
-        menu.addView(action("Open textures folder",false,()->GameFolders.open(this,true)),row(bw,bh));
+        menu.addView(action("Textures & mods",false,()->GameFolders.open(this,true)),row(bw,bh));
         TextView report=text("Save report",14,GOLD,false);
         report.setFocusable(true);
         report.setOnClickListener(v->saveHistory());

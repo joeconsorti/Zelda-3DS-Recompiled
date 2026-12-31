@@ -126,6 +126,20 @@ void main() {
         }
     }
     vec2 wind_dir = vec2(0.8, 0.6);
+    // Native clip depth frees guest_depth.x for the style switch. Fold
+    // each crossed pair apart at the tip, then converge before the LOD
+    // switch. Root-based variation stays fixed while the camera pans.
+    if (p.guest_depth.x > 0.0 && corner_index < 10) {
+        float depth = (p.world_to_pica_clip * vec4(root,1.0)).w;
+        float nearby = 1.0-smoothstep(6.0*height,12.0*height,depth);
+        float seed = fract(width_angle_phase_shade.z * 1.618);
+        float face = corner_index >= 5 ? -1.0 : 1.0;
+        float split = face * (0.07+0.12*seed);
+        lateral *= 1.0-nearby*(0.13+0.09*seed);
+        lateral += vec2(-wind_dir.y,wind_dir.x) * split * height * nearby * t*t;
+        height *= 1.0+nearby*face*(seed-0.42)*0.23;
+        card_uv = vec2(side, nearby);
+    }
     float bend = 0.0;
     if (vertex >= 2) {
         float rolling = sin(p.anchor_time.w * 1.7 - dot(root.xz,wind_dir) * 0.028);
@@ -291,6 +305,18 @@ void main() {
 #endif
     root_tint *= 1.0-contact;
     vec3 rgb=mix(root_tint,tip_tint,t);
+#ifdef SARIA_PORT
+    // Reuse the unused card coordinates on close ribbons for a central
+    // vein, asymmetric folds and a warmer translucent tip. No extra taps.
+    if (p.guest_depth.x > 0.0 && !grass_card && card_uv.y > 0.0) {
+        float vein = max(0.0,1.0-4.0*abs(card_uv.x));
+        float fold = 0.16*card_uv.x + 0.17*vein;
+        float warm = smoothstep(0.52,1.0,t) * (0.45+surface.y);
+        vec3 tone = vec3(0.085,0.056,0.012)*warm;
+        tone += vec3(0.04,0.01,-0.018)*(surface.y-0.5);
+        rgb += card_uv.y * (rgb*fold+tone);
+    }
+#endif
 #ifdef MM3D_RENDERER
     rgb*=p.fog_color_mode.rgb;
 #endif

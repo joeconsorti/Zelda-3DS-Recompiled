@@ -26,7 +26,7 @@ bool nav=false,modal=false,dragging=false;
 std::vector<wchar_t> selectedFile;
 const wchar_t* caption(int id)const{
     const wchar_t* labels[]={installed?L"Start game":L"Choose game file",L"Settings",
-                             L"Open save folder",L"Open textures folder",L"Save report"};
+                             L"Open save folder",L"Textures & mods",L"Save report"};
     return labels[id];
 }
 static int wide(RECT r){return r.right-r.left;}
@@ -235,7 +235,7 @@ void drawButton(const DRAWITEMSTRUCT& item){
             surface(g,r,0,paper,8*s,std::max(1.f,s));
         }
         auto& f=Face::get(204);
-        const wchar_t* labels[]={caption(Start),L"Settings",L"Saves",L"Textures",L"Report"};
+        const wchar_t* labels[]={caption(Start),L"Settings",L"Saves",L"Mods",L"Report"};
         const float delta=down?s:0.f;
         if(small){
             symbol(g,id,width*.5f,27*s+delta,s,gold);

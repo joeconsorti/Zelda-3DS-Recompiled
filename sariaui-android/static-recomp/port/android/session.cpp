@@ -294,7 +294,7 @@ struct Session : WindowPresenter {
     }
     bool ensure(){
         return ensureDevice(window,gpu,[this](Device& d,bool c,bool f){configureDevice(d,c,f);},
-            [this](Device& d){d.bindPack(app.assets);});
+            [this](Device& d){d.bindPack(app.assets,&app.mods);});
     }
     void prepare(){
         if(cachePath.empty())return;
@@ -343,7 +343,7 @@ struct Session : WindowPresenter {
         const auto prior=gpu->skippedPipelines;
         const auto cpu=perfMicros(CLOCK_THREAD_CPUTIME_ID),start=diag::now();
         const bool result=present(window,view,gpu,frame,false,[this](Device& d,bool c,bool f){configureDevice(d,c,f);},
-            [this](Device& d){d.bindPack(app.assets);},[&](Device&){
+            [this](Device& d){d.bindPack(app.assets,&app.mods);},[&](Device&){
             ++output;
             if(generatedFrame)++generated;
         });
@@ -509,6 +509,7 @@ static Session* createSession(ANativeWindow* window,AAssetManager* manager,const
         delete s;
         return nullptr;
     }
+    s->app.mods.mount(files,s->app.assets,s->app.assets,false);
     auto* config=AConfiguration_new();
     if(config){
         char language[2]{};
@@ -684,7 +685,7 @@ API JNIEXPORT jint JNICALL Java_org_saria_port_GameActivity_shortcuts(JNIEnv*,jc
 API JNIEXPORT void JNICALL Java_org_saria_port_GameActivity_tune(
     JNIEnv* env,jclass,jlong handle,jint flags,jintArray values){
     using namespace OOT3D;
-    jint v[24];
+    jint v[25];
     if(!values || env->GetArrayLength(values)!=std::size(v))return;
     env->GetIntArrayRegion(values,0,std::size(v),v);
     if(env->ExceptionCheck())return;
@@ -741,6 +742,7 @@ API JNIEXPORT void JNICALL Java_org_saria_port_GameActivity_tune(
     if(!grass.automatic_distance)grass.distance=v[16];
     grass.card_density=v[17];
     grass.card_distance=v[18];
+    grass.detailed=v[24]==2;
     DPad::SetLayout(layout,false);
     GrassBlades::SetSettings(grass);
 }

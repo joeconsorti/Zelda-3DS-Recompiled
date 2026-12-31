@@ -436,7 +436,7 @@ struct Meadow {
             const float length=std::hypot(push[0],push[8]);
             push[17]=length>1e-6f?push[0]/length:1.f;
             push[18]=length>1e-6f?push[8]/length:0.f;
-            push[20]=push[21]=1;push[24]=-1;push[27]=contact;
+            push[20]=push[21]=1;push[24]=settings.detailed?1.f:-1.f;push[27]=contact;
             if(U fog=data[fogIndex];fog && Wide(fog-1)+fogWords<=frame.pixels.size()){
                 push[22]=fog-1;
                 for(U i=0;i<3;i++)push[28+i]=((frame.pixels[fog-1]>>(8*i))&255)/255.f;

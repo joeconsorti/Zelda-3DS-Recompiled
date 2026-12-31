@@ -40,7 +40,7 @@ public final class GameFolders extends Activity {
         bar.addView(back);
         TextView title=new TextView(this);
         title.setGravity(Gravity.CENTER);title.setTextSize(19);title.setTextColor(0xfff4e4ba);
-        title.setText(store.textures?"Textures":"Save files");
+        title.setText(store.textures?"Textures & mods":"Save files");
         bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         if(store.textures){
             Button add=new Button(this);add.setText("Import");add.setOnClickListener(v->{if(!busy)pick(null);});
@@ -52,7 +52,7 @@ public final class GameFolders extends Activity {
         list=new ListView(this);panel.addView(list,new LinearLayout.LayoutParams(-1,0,1));
         list.setOnItemClickListener((p,v,i,id)->{if(!busy)actions(names.get(i));});
         setContentView(panel);
-        refresh(store.textures?"HD texture storage · Import files or ZIPs here. External packs are not applied during play.":
+        refresh(store.textures?"Import .zmod packs from trusted sources. Tap a pack to enable or disable it. Changes apply on next launch. Loose images and ZIPs are storage only.":
             "Choose a slot to import or export. Import replaces only the selected file.");
     }
     @Override protected void onSaveInstanceState(Bundle out){
@@ -84,6 +84,17 @@ public final class GameFolders extends Activity {
             AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(name)
                 .setPositiveButton("Export",(d,w)->export(name,false));
             if(store.textures){
+                if(name.endsWith(".zmod") || name.endsWith(".zmod.off")){
+                    boolean off=name.endsWith(".off");
+                    b.setNeutralButton(off?"Enable":"Disable",(dialog,which)->{
+                        try{
+                            File dest=store.resolve(off?name.substring(0,name.length()-4):name+".off");
+                            if(dest.exists())throw new IOException("A pack with that name already exists");
+                            java.nio.file.Files.move(f.toPath(),dest.toPath());
+                            refresh("Change applies on next launch");
+                        }catch(IOException e){refresh(e.getMessage());}
+                    });
+                }
                 b.setNegativeButton("Remove",(d,w)->new AlertDialog.Builder(this)
                     .setTitle("Remove "+name+"?").setMessage("Only the app’s imported copy will be removed.")
                     .setNegativeButton("Cancel",null).setPositiveButton("Remove",(dialog,which)->

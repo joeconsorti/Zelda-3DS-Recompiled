@@ -1,0 +1,49 @@
+# Texture and data packs
+
+Both games use the same pack format on Android and Windows. Each pack targets **one game** and the local import layout used to author it. A matching pack works on either platform. Use a build with the Mods button on Windows or Textures & mods on Android.
+
+## Install a pack
+
+1. Close the game and download a trusted `.zmod` file for your title. If it arrives in a ZIP, extract the pack first.
+2. On **Windows**, choose **Mods** in the launcher. Copy the pack into that folder, next to any other packs. For a custom data directory, use a `textures` folder beside `data` and `saves`. On **Android**, choose **Textures & mods → Import** and select the pack.
+3. Start the game. For overlapping entries the last filename in byte order wins. Use names such as `10-Landscape.zmod` and `20-Roofs.zmod` to control priority.
+4. To disable a pack, rename it to `.zmod.off` on Windows or tap the file and choose **Disable** on Android. Restart to apply changes. Close the game before moving or replacing packs.
+
+The loader leaves the game import and saves in their original folders. It skips packs with a mismatched title, invalid structure or failed import checks. Each pack can contain up to 32,768 entries and use up to 1 GiB. The session limit is 2 GiB of packs. For best results split large collections by area. If a frame cannot fit a replacement in the graphics cache, it uses the original image for that frame.
+
+These are data overlays. Install content from trusted authors and back up saves before testing gameplay changes. Malformed game data can still crash the game. An import check only verifies basic compatibility. It cannot guarantee that a mod is safe.
+
+## Create a pack
+
+Use Python 3.10 or later and Pillow 9.1 or later. Run the examples in PowerShell from the folder containing `zmod.py`. Supply a local import made from your own game. The example uses OOT3D. For MM3D change `oot` to `mm` and `OOT3D` to `MM3D`.
+
+```powershell
+py -m pip install "Pillow>=9.1"
+$game = "oot"
+$data = "$env:LOCALAPPDATA\Recompiled\OOT3D\data"
+py zmod.py $game $data list "textures/*_64x64.png"
+py zmod.py $game $data list "romfs/*.ctxb"
+```
+
+Pick an actual texture path printed by the first list. Use the following commands to save one private reference PNG and prepare an empty workspace for your own image.
+
+```powershell
+$key = Read-Host "Paste one texture path from the list"
+py zmod.py $game $data preview $key .\PrivateReference
+New-Item -ItemType Directory -Force .\MyPack\textures
+```
+
+Create your replacement at `MyPack\textures\` using the exact PNG filename printed by the list, including the **original** dimensions. For a 64 × 64 image you could supply a 256 × 256 RGBA PNG. Preserve transparent cutouts and orientation. Keep private references outside the pack. The preview command refuses to overwrite an existing file.
+
+```powershell
+py zmod.py $game $data build .\MyPack .\10-MyPack.zmod
+```
+
+Only distribute your own work or material you have permission to share. Never distribute your imported data, reference folder, original images or game archives. Put the output file outside the input folder.
+
+## Supported replacements
+
+- **Textures** cover prepared 3D material layers and matching cutout shadows. Supply PNGs at 1×, 2×, 4× or 8× in both dimensions, up to 2048 pixels per side. The builder generates up to three smaller mip levels. Dynamic render targets, custom HUD art and video are outside this path.
+- **Data** uses the paths and exact byte sizes from `list "romfs/*"`. Put the compatible replacement in the same relative path under `MyPack\romfs\`. Use the unpacked layout read by the runtime. Each file must stay within 64 MiB. Supported extensions are `.gmsg`, `.ctxb`, `.zsi`, `.zar`, `.gar`, `.lzs`, `.ptxb` and `.qly`. Preserve archive structure and internal offsets. Changes only affect reads through the game's file service. Replacing an archive cannot regenerate already prepared models, textures, audio or code.
+- Loose PNGs, emulator packs, executable plugins and scripts do not load directly. To adapt your own art, match its target using the list and build a new pack.
+- The builder checks size, names and obvious unchanged inputs. It cannot determine ownership or validate a replacement's internal game format. If a game update changes the local layout, check the new list and rebuild affected packs.

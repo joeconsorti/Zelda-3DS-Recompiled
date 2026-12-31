@@ -55,6 +55,7 @@ LiveSession openSession(const char* files,VerifyInput verify,void* user){
         b->assets=b->pack.view();
         if(b->pack.count()!=6388 || !b->graphics.open(*b,(root+"scene.bin").c_str(),true) ||
            !b->saves.openDirectory(files,true))return {};
+        b->mods.mount(files,b->assets,b->graphics.sidecar,true);
         auto& scene=b->graphics.scene;
         scene.recoveryOwner=b.get();
         scene.recovered=[](void* owner,const char* what,U id,U detail){

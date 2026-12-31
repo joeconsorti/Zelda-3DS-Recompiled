@@ -8,6 +8,7 @@
 #include "../materials.hpp"
 #include "images.hpp"
 #include "sampled.hpp"
+#include "oot3d/mod_textures.h"
 #include "../../offline/assets.hpp"
 #include <algorithm>
 #include <atomic>
@@ -131,7 +132,7 @@ struct Device {
     bool attachSurface(void* window);
 #endif
     // The immutable pack mapping must stay alive until the device is destroyed.
-    void bindPack(Assets pack){assets=pack;if(features&(Grass|Mist))meadow.load(pack);resident.clear();used=0;sampled.clear();geometry.clear();images.clear();}
+    void bindPack(Assets pack,const ModPack* mods=nullptr){hd.bind(mods);assets=pack;if(features&(Grass|Mist))meadow.load(pack);resident.clear();used=0;sampled.clear();geometry.clear();images.clear();}
     bool render(const Frame& frame);
     // Submit a black clear with no geometry during an explicit display transition.
     bool clearScreen(){return submitFrame(Frame{},true);}
@@ -274,6 +275,7 @@ private:
     void releaseArena();
     bool resizeArena(Arena arena);
     Assets assets{};
+    ModTextures hd;
     struct Location {U word,bytes;};
     std::unordered_map<U,Location> resident;
     std::unordered_map<U,U> required;

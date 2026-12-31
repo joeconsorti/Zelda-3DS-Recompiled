@@ -352,9 +352,9 @@ struct Desktop {
             beat.cacheBytes=gpu->loadedBytes;
             beat.stage="bind-assets";
 #ifdef TERMINA_BOOT
-            gpu->bindPack(sessionScene(app));
+            gpu->bindPack(sessionScene(app),&app.mods);
 #else
-            gpu->bindPack(app.assets);
+            gpu->bindPack(app.assets,&app.mods);
 #endif
             if(window)screen.run(*gpu,window,options[desktop::k_interp]);
         }
@@ -905,6 +905,7 @@ int runGame(const char* pins){
     auto pack=mmap(nullptr,bytes,PROT_READ,MAP_PRIVATE,fd,0);_close(fd);
     if(pack==MAP_FAILED||!saria_open_assets(&app->assets,pack,bytes)||!app->saves.openDirectory(".")||!app->initialize())
         throw std::runtime_error("Game load failed");
+    app->mods.mount(".",app->assets,app->assets,false);
     Desktop::Guard guard{*d};
     d->start(*app);
     app->epoch=Platform::Clock::now();

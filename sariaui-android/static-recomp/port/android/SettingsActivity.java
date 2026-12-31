@@ -113,6 +113,7 @@ abstract class SettingsActivity extends Activity {
             slider(mist,"Maximum fog height","mistHeight",Options.FOG_MIN_HEIGHT,200,Options.FOG_HEIGHT);
             slider(mist,"Fog distance",Options.FOG_DISTANCE_KEY,1,Options.FOG_MAX,Options.FOG_DEFAULT);
             LinearLayout grass=effect(body,"3D grass","Wind-swept blades on grassy terrain","grass");
+            slider(grass,"Grass style","grassStyle",1,2,1);
             slider(grass,"Blade density","density",17,300,100);
             slider(grass,"Blade distance","range",0,3000,0);
             slider(grass,"Distant grass density","farDensity",0,600,0);
@@ -318,6 +319,7 @@ abstract class SettingsActivity extends Activity {
             case "glowLevel":return new String[]{"⅛ scale","¼ scale","½ scale"}[n];
             case "shadowSize":return new int[]{256,512,768,1024,1536,2048}[n]+" px";
             case "textRate":return n==2?"Instant":n==1?"2×":"Normal";
+            case "grassStyle":return n==2?"Detailed":"BOTW Style";
             case "buttonStyle":return n==2?"Vanilla":"Stylized";
             case "resolution":return n==1?"Native · 240p":n+"× · "+(240*n)+"p";
             case "font":return n==1?"Light":"Heavy";

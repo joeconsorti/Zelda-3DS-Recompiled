@@ -25,8 +25,8 @@ final class FolderStore {
         if(name==null || name.isEmpty() || name.startsWith(".") || name.length()>200 || name.contains("/") ||
             name.contains("\\") || name.matches(".*[\\p{Cntrl}].*"))throw new IOException("Invalid filename");
         if(textures){
-            if(!name.toLowerCase(Locale.ROOT).matches(".+\\.(png|webp|ktx|ktx2|dds|jpg|jpeg|zip|json)"))
-                throw new IOException("Choose a texture, pack ZIP or JSON file");
+            if(!name.toLowerCase(Locale.ROOT).matches(".+\\.(png|webp|ktx|ktx2|dds|jpg|jpeg|zip|json|zmod|zmod\\.off)"))
+                throw new IOException("Choose a .zmod pack or texture file");
         }else if(!java.util.Arrays.asList(SLOTS).contains(name))throw new IOException("Unknown slot");
         File f=new File(root,name);
         if(Files.isSymbolicLink(f.toPath()) || !f.getCanonicalFile().getParentFile().equals(root.getCanonicalFile()))
@@ -76,6 +76,18 @@ final class FolderStore {
         try{
             try(FileOutputStream out=new FileOutputStream(tmp)){
                 copy(in,out,textures?2147483648L:0x13618);out.getFD().sync();
+            }
+            if(textures && name.toLowerCase(Locale.ROOT).matches(".*\\.zmod(\\.off)?")){
+                if(!name.endsWith(".zmod") && !name.endsWith(".zmod.off"))
+                    throw new IOException("Use a lowercase .zmod extension");
+                try(DataInputStream header=new DataInputStream(new FileInputStream(tmp))){
+                    if(header.readLong()!=(MM?0x5a4d4f44314d4d33L:0x5a4d4f44314f4f54L))
+                        throw new IOException("Incompatible mod or wrong game");
+                    int entries=Integer.reverseBytes(header.readInt());
+                    if(entries<1 || entries>32768 || tmp.length()>1073741824L ||
+                       Integer.reverseBytes(header.readInt())!=tmp.length())
+                        throw new IOException("Invalid or incomplete mod");
+                }
             }
             if(!textures){
                 if(name.equals("system.dat") || !valid(Files.readAllBytes(tmp.toPath()),MM))

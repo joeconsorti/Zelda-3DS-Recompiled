@@ -42,7 +42,7 @@ def sections(folder):
     if not previous or previous!=len(blob):raise ValueError('Trailing shader data')
 
 
-def separate(tables,modules,output,private=None):
+def separate(tables,modules,output,private=None,*,meadow=None):
     local=dict(packed(tables))
     if (modules/'scene_groups.inc').is_file():
         local.update(packed(modules))
@@ -66,6 +66,10 @@ def separate(tables,modules,output,private=None):
     if private:
         if private.resolve().is_relative_to(output.resolve()):raise ValueError('Separate private and shared output paths')
         with private.open('xb') as stream:stream.write(cache)
+    if meadow is not None:
+        for stage in ('port/meadow.vert','port/meadow.frag'):
+            if stage not in common:raise ValueError('Missing meadow shader')
+            common[stage]=meadow[stage]
     # Export only a directory of authored stages and a cache identity.
     output.mkdir(parents=True,exist_ok=False)
     with (output/'shaders.bin').open('xb') as raw, (output/'shaders.inc').open('x') as index:

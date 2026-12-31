@@ -18,7 +18,7 @@ groups=[
 (1,'Light and shadow','shadows shadowSize shadowStrength ao aoStrength fxaa fxaaStrength'),
 (1,'Bloom','bloom glowStrength glowThreshold glowRadius glowLevel'),
 (1,'Ground fog','groundMist mistCoverage mistDensity mistHeight mistDistance50'),
-(1,'Grass','grass density range farDensity farRange wind'),
+(1,'Grass','grass grassStyle density range farDensity farRange wind'),
 (2,'Movement','jump swim hop climb run dash roll spin'),
 (2,'Equipment','arrows bombchu stones beep swap'),
 (2,'Difficulty','damage weak loss red blue fairy'),

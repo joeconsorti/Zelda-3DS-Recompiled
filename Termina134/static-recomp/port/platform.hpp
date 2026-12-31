@@ -3,6 +3,7 @@
 #include "render_journal.hpp"
 #include "../offline/api.hpp"
 #include "../offline/assets.hpp"
+#include "oot3d/mod_pack.h"
 #include "bindings.hpp"
 #include "emergency.hpp"
 #include "pool.hpp"
@@ -89,6 +90,7 @@ struct Platform {
     U accelerationEnabled{};
     U normal{},linear{};
     Assets assets{};
+    ModPack mods;
     int packFd=-1; // borrowed from the session's longer-lived asset mapping
     Wide packOffset{};
     // The audio thread holds pointers into immutable, node-stable sequences.

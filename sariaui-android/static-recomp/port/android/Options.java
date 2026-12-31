@@ -95,6 +95,7 @@ final class Options {
             number("textboxSize",80),
             number("echoVolume",100),
             number("textRate",0),on("swap")?1:0,
+            number("grassStyle",1),
         };
     }
     void reset(String key){

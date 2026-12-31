@@ -44,6 +44,7 @@ struct Settings {
     bool full_terrain{}, camera_distance{DefaultCameraDistance};
     int card_density{AutoCards}, card_distance{AutoCards};
     bool automatic_distance{true};
+    bool detailed{};
     auto operator<=>(const Settings&) const = default;
     float Spacing() const { return Grid / std::sqrt(3.f * ClampPercent(density) / 100.f); }
     float Range() const { return float(ClampDistanceUnits(distance)); }

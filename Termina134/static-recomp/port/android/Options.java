@@ -109,6 +109,7 @@ final class Options {
             on("directGyro")?number("gyroGain",100):-1,
             (on("gyroPitch")?1:0)|(on("gyroYaw")?2:0),
             number("textRate",0),on("swap")?1:0,
+            number("grassStyle",1),
         };
     }
     void reset(String key){

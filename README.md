@@ -69,6 +69,11 @@ Open **Settings** before launch or during play. Use **Play** for movement and di
 - Use **Maximum** frame interpolation for smoother motion between game frames, or turn it off. The optional counter separates game frames, interpolated frames and total output.
 - Adjust directional shadow resolution and intensity, ambient occlusion, edge smoothing (FXAA) and bloom. Majora’s Mask also offers an occlusion-only view for checking shadows. Tune fog coverage, density, height and distance, plus nearby and distant grass density, range and wind strength.
 
+### Grass and custom packs
+
+- Open **Picture → 3D grass → Grass style** to choose **BOTW Style** (the default) or **Detailed**. Detailed adds folded blades, split tips and fine shading near the camera. Both styles use the same density, range and wind settings.
+- Install local HD texture and data packs through **Mods** on Windows or **Textures & mods** on Android. See the [pack guide](tools/mods/README.md) for supported formats, priorities and instructions for creating your own packs.
+
 ### Controls by platform
 
 - **Windows** supports keyboard and mouse and XInput controllers. Choose WASD or arrow-key movement, swap mouse buttons and adjust mouse sensitivity. Use **F1** to release the mouse, **F2** for Settings and **F11** for fullscreen. Menus release the pointer automatically.

@@ -995,6 +995,19 @@ bool Device::upload(const Frame& frame){
         // Omit atlas borders for unusually large sets of distinct images.
         sampled.clear();
     }
+    if(hd.pack){
+        hd.active.clear();
+        for(const auto& draw:frame.draws){
+            const auto& p=draw.params;
+            if(!visible(draw) || !(p.flags&materialFlag))continue;
+            hd.request(p.texel,p.width,p.height,total,largest.end-largest.cache,required);
+            auto* layer=frame.pixels.data()+materialAt(p.flags)+layerStart;
+            for(U i=1;i<3;++i){
+                layer+=layerWords;
+                if(layer[1])hd.request(layer[0],layer[1],layer[2],total,largest.end-largest.cache,required);
+            }
+        }
+    }
     // A successful atlas plan places all drawable snapshot layers,
     // including nearest-filtered ones. Only the fallback needs storage.
     if(sampled.snapshotsPlaced())pixels=frame.pixels.size();
@@ -1021,10 +1034,13 @@ bool Device::upload(const Frame& frame){
     for(auto [image,bytes]:required)if(missing(image,bytes))occupied+=bytes;
     if(occupied>end-cacheAt){resident.clear();used=0;}
     for(auto [image,bytes]:required)if(missing(image,bytes)){
-        std::memcpy(mapped+cacheAt+used,assets.data+4ull*(image&~preparedTexture),bytes);
+        const auto* src=(image&preparedTexture)?assets.data+4ull*(image&~preparedTexture):
+            hd.active.at(image|preparedTexture).texture->pixels;
+        std::memcpy(mapped+cacheAt+used,src,bytes);
         resident.insert_or_assign(image,Location{(cacheAt+used-pixelsAt)/4,bytes});
         uploaded+=bytes;used+=bytes;
     }
+    if(hd.pack)hd.resolve(resident);
     atlasUploaded+=sampled.stage(assets.data,mapped+end,[&](U offset,U x,U y,U w,U h){
         VkBufferImageCopy copy{};
         copy.bufferOffset=end+offset;
@@ -1273,6 +1289,7 @@ bool Device::render(const Frame& frame,bool generated){
         for(U i=0;i<3;++i){
             const U at=base+layerStart+i*layerWords;
             const U mip=base+mipStart+i*4;
+            if(hd.pack && hd.layer(d,i,frame.pixels.data(),mapped+pixelsAt,at,mip))continue;
             const auto* layer=frame.pixels.data()+at;
             if(frame.pixels[mip+1])
                 relocate(mip,mip+2,sampled.chain(layer,frame.pixels.data()+mip));
@@ -1463,7 +1480,8 @@ bool Device::render(const Frame& frame,bool generated){
         // Pack the sampling controls above the 16-bit image width to
         // stay within Vulkan's guaranteed 128 bytes of push constants.
         params.width|=d.sampling<<16;
-        if(const U origin=sampled.origin(d)){
+        if(hd.primary(params)){ /* already in the pixel buffer */ }
+        else if(const U origin=sampled.origin(d)){
             params.texel=origin;
             params.width|=sampledImage<<16;
         }else if(params.texel&preparedTexture)params.texel=resident.find(params.texel)->second.word;
@@ -1573,7 +1591,8 @@ bool Device::render(const Frame& frame,bool generated){
                     if(!params.width || !params.height || (test!=4 && test!=6 && !(test==5 && !(d.sampling&255))))continue;
                     bindCaster(cutoutCaster);
                     params.width|=d.sampling<<16;
-                    if(const U origin=sampled.origin(d)){
+                    if(hd.primary(params)){ /* match the colour pass */ }
+                    else if(const U origin=sampled.origin(d)){
                         params.texel=origin;params.width|=sampledImage<<16;
                     }else if(params.texel&preparedTexture)params.texel=resident.find(params.texel)->second.word;
                     else if(params.texel&atlasTexture)params.texel=images[params.texel&~atlasTexture];

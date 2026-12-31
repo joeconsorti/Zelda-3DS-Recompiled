@@ -86,7 +86,7 @@ void Platform::forgetArchives(U address,Wide bytes){
     }
 }
 void Platform::writeFileData(U dest,const unsigned char* data,Wide offset,U bytes,const Slice& source){
-    std::memcpy(ram.at(dest,bytes),data+offset,bytes);
+    std::memcpy(ram.at(dest,bytes),mods.lookup(data)+offset,bytes);
     rememberFileSlice(dest,offset,bytes,source);
 }
 void Platform::rememberFileSlice(U dest,Wide offset,U bytes,const Slice& source){
@@ -173,7 +173,7 @@ bool Platform::readAsset(Context&,U request) {
     const U page=ram.pageBytes();
     // Only map fresh pool allocations. A caller-owned buffer, an update to
     // a file slice or a save read must keep any neighboring bytes intact.
-    const bool large=rom && heap<4 && packFd>=0 && page && size>=4ull*page;
+    const bool large=rom && heap<4 && packFd>=0 && page && size>=4ull*page && mods.lookup(data)==data;
     const Wide offset=large?packOffset+Wide(data-assets.data):0;
     U ptr{};
     if(heap==4) {

@@ -471,7 +471,7 @@ struct Session {
                 return true;
             }
 #ifdef TERMINA_SESSION
-            gpu->bindPack(sessionScene(app));
+            gpu->bindPack(sessionScene(app),&app.mods);
 #else
             gpu->bindPack(app.assets);
 #endif
@@ -1059,7 +1059,7 @@ API JNIEXPORT jint JNICALL Java_org_saria_termina_GameActivity_shortcuts(
 API JNIEXPORT void JNICALL Java_org_saria_termina_GameActivity_tune(
     JNIEnv* env,jclass,jint flags,jintArray values){
     using namespace OOT3D;
-    jint v[44];
+    jint v[45];
     if(!values || env->GetArrayLength(values)!=std::size(v))return;
     env->GetIntArrayRegion(values,0,std::size(v),v);
     if(env->ExceptionCheck())return;
@@ -1162,6 +1162,7 @@ API JNIEXPORT void JNICALL Java_org_saria_termina_GameActivity_tune(
     if(!grass.automatic_distance)grass.distance=v[16];
     grass.card_density=v[17];
     grass.card_distance=v[18];
+    grass.detailed=v[44]==2;
     DPad::SetLayout(layout,false);
     GrassBlades::SetSettings(grass);
 }
