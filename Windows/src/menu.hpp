@@ -41,7 +41,7 @@ struct Menu {
     WORD lastPad=0xffff;
     HCURSOR cursor{};
     Grove grove;
-    enum {Start=0, Settings, Folder, Textures, Reports, Count};
+    enum {Start=0, Settings, Shuffle, Folder, Textures, Reports, Count};
     static void surface(Graphics& g,RectF r,DWORD fill,DWORD line,float radius,float stroke,bool primary=false){
         float s=stroke*.5f;
         r.Inflate(-s,-s);

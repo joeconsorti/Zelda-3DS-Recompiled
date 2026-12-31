@@ -34,6 +34,17 @@ def fixture(game):
 
 
 class Packs(unittest.TestCase):
+    def test_naming_grid(self):
+        vendor = ROOT/'Termina134/static-recomp/vendor/dekui'
+        cxx = shlex.split(os.environ.get('CXX', 'g++'))
+        runner = shlex.split(os.environ.get('MOD_TEST_RUNNER', ''))
+        with TemporaryDirectory() as tmp:
+            exe = Path(tmp)/'check_names'
+            subprocess.run([*cxx, '-std=c++20', '-O1', '-I', ROOT/'sariaui-android/src',
+                            '-I', vendor, '-I', vendor/'externals/mm3d-imgui',
+                            HERE/'check_names.cpp', '-o', exe], check=True)
+            subprocess.run([*runner, exe, vendor/'externals/rocknroll-one/latin.ttf'], check=True)
+
     def test_both_loaders(self):
         for game, project in [('oot', 'sariaui-android'), ('mm', 'Termina134')]:
             with self.subTest(game=game), TemporaryDirectory() as tmp:

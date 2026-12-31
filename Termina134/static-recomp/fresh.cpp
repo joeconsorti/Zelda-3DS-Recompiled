@@ -608,15 +608,29 @@ struct Boot : port::Platform {
 #else
             const char* text=getenv("MM_TEST_NAME");
 #endif
-            if(!text || !*text || strlen(text)>8 || r[14]!=0x5b9184 ||
+            if(!text || strlen(text)>24 || r[14]!=0x5b9184 ||
                !b.ram.at(r[0],0x150) || r[3]<18 || !b.ram.at(r[2],18))return invalid_input;
             auto* out=b.ram.at(r[2],18);
             memset(out,0,18);
-            for(U i=0;text[i];++i){
-                if(text[i]<32 || text[i]>126)return invalid_input;
-                out[i*2]=text[i];
+            // The name applet has eight UTF-16 cells and a terminator.
+            auto* src=reinterpret_cast<const unsigned char*>(text);
+            for(U i=0;*src;++i){
+                if(i>=8)return invalid_input;
+                unsigned c=*src++;
+                if(c>=128){
+                    if(c<194 || c>=240)return invalid_input;
+                    bool three=c>=224;
+                    c&=three?15:31;
+                    for(int j=three?2:1;j;--j){
+                        if((*src&192)!=128)return invalid_input;
+                        c=(c<<6)|(*src++&63);
+                    }
+                    if((three && c<2048) || (c>=0xd800 && c<=0xdfff))return invalid_input;
+                }
+                if(c<32 || (c>=127 && c<160))return invalid_input;
+                out[2*i]=c&255;out[2*i+1]=c>>8;
             }
-            b.ram.put(r[0]+0x13c,2);b.ram.put(r[0]+0x148,0);
+            b.ram.put(r[0]+0x13c,*text?2:1);b.ram.put(r[0]+0x148,0);
             r[0]=0;return ok;
         }
 #ifdef TERMINA_DIRECT

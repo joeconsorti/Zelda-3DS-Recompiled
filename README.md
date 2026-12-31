@@ -69,10 +69,11 @@ Open **Settings** before launch or during play. Use **Play** for movement and di
 - Use **Maximum** frame interpolation for smoother motion between game frames, or turn it off. The optional counter separates game frames, interpolated frames and total output.
 - Adjust directional shadow resolution and intensity, ambient occlusion, edge smoothing (FXAA) and bloom. Majora’s Mask also offers an occlusion-only view for checking shadows. Tune fog coverage, density, height and distance, plus nearby and distant grass density, range and wind strength.
 
-### Grass and custom packs
+### Grass, texture packs and randomizers
 
-- Open **Picture → 3D grass → Grass style** to choose **BOTW Style** (the default) or **Detailed**. Detailed adds folded blades, split tips and fine shading near the camera. Both styles use the same density, range and wind settings.
-- Install local HD texture and data packs through **Mods** on Windows or **Textures & mods** on Android. See the [pack guide](tools/mods/README.md) for supported formats, priorities and instructions for creating your own packs.
+- Open **Picture → 3D grass → Grass style** to choose **BOTW Style** (the default) or **Detailed**. Detailed adds folded blades, curled tips and fine shading near the camera. Both styles use the same density, range and wind settings.
+- Convert existing **Citra / Azahar** textures and compatible **LayeredFS** data mods with the [desktop converter](tools/mods/README.md#convert-existing-3ds-packs). Install the resulting packs through **Mods** on Windows or **Textures & mods** on Android. See the [pack guide](tools/mods/README.md) for supported formats, priorities and instructions for creating your own packs.
+- Choose **Randomizer** before starting a file to [shuffle optional chest rewards](tools/mods/randomizers/README.md). Each seed has separate slots. Use **Start game** for normal saves. Progression and quest rewards stay in place.
 
 ### Controls by platform
 

@@ -14,9 +14,54 @@ Bytes read(const char* path){
     assert(in);
     return Bytes(std::istreambuf_iterator<char>(in),{});
 }
+static void testShuffle(bool moon){
+    // A directory with one room, six eligible chests and one protected reward.
+    const std::string path=moon?"scenes/test_info.zsi":"scene/test_info.zsi";
+    Bytes data(256);
+    auto put=[&](unsigned at,unsigned value){std::memcpy(data.data()+at,&value,4);};
+    put(16,40);put(20,path.size());put(24,96);put(32,160);
+    std::memcpy(data.data()+40,path.data(),path.size());
+    auto base=data.data()+96;
+    std::memcpy(base,moon?"ZSI\11":"ZSI\1",4);
+    base[16]=1;base[17]=7;base[20]=16;base[24]=0x14;
+    for(unsigned i=0;i<7;++i){
+        auto actor=base+32+i*16;
+        actor[0]=moon?6:10;
+        unsigned id=i==6?0x11:moon?i+1:0x49+i;
+        auto params=0xa000u|(id<<5)|i;
+        actor[14]=params&255;actor[15]=params>>8;
+    }
+    auto original=data;
+    Assets pack{data.data(),1,data.size()};
+    ChestShuffle s;
+    s.init(pack,moon,12345);
+    assert(s.eligibleCount==6 && s.changed>0);
+    Bytes a(base,base+160),b=a;
+    s.apply(a.data(),base,base,0,a.size());
+    std::array<unsigned,128> before{},after{};
+    for(unsigned i=0;i<7;i++){
+        unsigned p=32+i*16+14;
+        auto params=[&](const unsigned char* d){return d[p]+(d[p+1]<<8);};
+        assert((params(a.data())&~0xfe0)==(params(base)&~0xfe0));
+        ++before[(params(base)>>5)&127];++after[(params(a.data())>>5)&127];
+        if(i==6)assert(params(base)==params(a.data()));
+    }
+    assert(before==after);
+    s.apply(b.data(),base,b.data(),0,b.size());
+    assert(!std::memcmp(base,b.data(),b.size()));
+    s.init(pack,moon,12345);
+    for(unsigned j=0;j<b.size();j++)s.apply(&b[j],base,base,j,1);
+    assert(a==b && data==original);
+    s.init(pack,moon,0);
+    assert(!s.contains(base) && s.changed==0 && s.eligibleCount==0);
+    base[17]=255;
+    s.init(pack,moon,12345);
+    assert(!s.contains(base));
+}
 int main(int argc,char** argv){
     assert(argc==2);
     const bool moon=std::string(argv[1])=="mm";
+    testShuffle(moon);
     const auto data=read("rom"), sceneData=read("scene");
     Assets rom{}, scene{sceneData.data(),0,sceneData.size()};
     assert(saria_open_assets(&rom,data.data(),data.size()));

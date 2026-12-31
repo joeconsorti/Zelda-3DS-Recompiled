@@ -61,12 +61,17 @@ def texture(file, w, h):
               and max(img.size) <= 2048, f'{file}: use 1x, 2x, 4x or 8x, max 2048 per axis')
         # Pillow resizes RGBA in premultiplied space to avoid transparent fringes.
         base = img.convert('RGBA')
-        pixels = bytearray(base.tobytes())
-        for level in range(1, 4):
-            size = (base.width >> level, base.height >> level)
-            if min(size):
-                pixels.extend(base.resize(size, Image.Resampling.LANCZOS).tobytes())
-    return scale, pixels
+        return scale, levels(base)
+
+
+def levels(base):
+    from PIL import Image
+    pixels = bytearray(base.tobytes())
+    for level in range(1, 4):
+        size = (base.width >> level, base.height >> level)
+        if min(size):
+            pixels.extend(base.resize(size, Image.Resampling.LANCZOS).tobytes())
+    return pixels
 
 
 def build(game, rom, scene, entries, folder, output):
@@ -126,6 +131,11 @@ def main():
     create = sub.add_parser('build')
     create.add_argument('folder', type=Path)
     create.add_argument('output', type=Path)
+    sub.add_parser('names', help='List both Citra/Azahar texture names and their native targets')
+    compat = sub.add_parser('import', help='Convert a Citra/Azahar texture pack or LayeredFS mod')
+    compat.add_argument('source', type=Path, help='Extracted folder or ZIP')
+    compat.add_argument('output', type=Path, help='New destination folder')
+    compat.add_argument('--max-size', type=int, default=2048, choices=[1024,2048])
     args = parser.parse_args()
     with ExitStack() as stack:
         def mapped(name):
@@ -134,6 +144,17 @@ def main():
         rom = mapped('pack' if args.game == 'mm' else 'assets.pack')
         scene = mapped('scene.bin') if args.game == 'mm' else rom
         entries = catalog(args.game, rom, scene)
+        if args.cmd == 'names':
+            import emulator
+            table=emulator.index(args.game,rom,scene,entries)
+            for (version,digest),items in sorted(table.items()):
+                for key,w,h,fmt in sorted(items):
+                    print('new' if version else 'legacy',f'tex1_{w}x{h}_{digest:016X}_{fmt}_mip0.png',key)
+            return
+        if args.cmd == 'import':
+            import emulator
+            emulator.convert(args.game,rom,scene,entries,args.source,args.output,stack,args.max_size)
+            return
         if args.cmd == 'build':
             build(args.game, rom, scene, entries, args.folder, args.output)
             return

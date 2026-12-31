@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
+#include "chest_shuffle.h"
 #include <cstdint>
 #include <algorithm>
 #include <dirent.h>
@@ -29,6 +30,7 @@ class ModPack {
         return h;
     }
 public:
+    ChestShuffle shuffle;
     struct Texture {
         Word w,h,scale,bytes;
         const Byte* pixels;
@@ -102,7 +104,7 @@ public:
         struct stat st{};
         auto size=!fstat(fd,&st) && S_ISREG(st.st_mode)?st.st_size:0;
 #endif
-        auto p=size>=16 && size<=1073741824 && length+size<=2147483648ull?mmap(nullptr,size,PROT_READ,MAP_PRIVATE,fd,0):MAP_FAILED;
+        auto p=size>=16 && size<=1073741824 && length+size<=(96ull<<30)?mmap(nullptr,size,PROT_READ,MAP_PRIVATE,fd,0):MAP_FAILED;
         close(fd);
         if(p==MAP_FAILED)return false;
         if(!parse(static_cast<const Byte*>(p),size,rom,scene,moon)){

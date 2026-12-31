@@ -130,6 +130,37 @@ public final class HomeActivity extends SettingsActivity {
         }
         return super.dispatchKeyEvent(e);
     }
+    private void randomGame(){
+        if(opening)return;
+        if(!(GameInstall.ready && !GameInstall.busy)){
+            Toast.makeText(this,"Finish importing your game first.",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        android.content.SharedPreferences state=getSharedPreferences("randomizer",MODE_PRIVATE);
+        EditText field=new EditText(this);
+        field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(9)});
+        field.setText(String.valueOf(state.getInt("seed",1)));
+        field.selectAll();
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
+            .setTitle("Chest randomizer")
+            .setMessage("Shuffle optional chest rewards. Enter the same seed to resume your files. Each seed has its own save slots.")
+            .setView(field).setNegativeButton("Back",null).setNeutralButton("Roll seed",null)
+            .setPositiveButton("Play",null).show();
+        dialog.getButton(-3).setOnClickListener(v->{
+            field.setText(String.valueOf(1+new java.util.Random().nextInt(999999999)));field.selectAll();
+        });
+        dialog.getButton(-1).setOnClickListener(v->{
+            int seed=0;
+            try{seed=Integer.parseInt(field.getText().toString());}catch(NumberFormatException ignored){}
+            if(seed<=0){field.setError("Choose a seed from 1 to 999999999");return;}
+            java.io.File dir=new java.io.File(getFilesDir(),"random-"+seed);
+            if(!dir.isDirectory()&&!dir.mkdir()){field.setError("Could not create save folder");return;}
+            state.edit().putInt("seed",seed).apply();
+            opening=true;dialog.dismiss();
+            startActivity(new Intent(this,GameActivity.class).putExtra("chestSeed",seed));
+        });
+    }
     private void play(){
         if(opening || GameInstall.busy)return;
         if(!GameInstall.ready){
@@ -183,7 +214,19 @@ public final class HomeActivity extends SettingsActivity {
             menu.addView(action(GameInstall.ready?"Start game":"Choose game file",true,this::play),row(bw,bh));
         }
         gap(menu,height<dp(400)?5:10);
-        menu.addView(action("Settings",false,()->show(SETTINGS)),row(bw,bh));
+        LinearLayout options=new LinearLayout(this);
+        int half=(bw-dp(6))/2;
+        TextView settings=action("Settings",false,()->show(SETTINGS));
+        TextView shuffle=action("Randomizer",false,this::randomGame);
+        for(TextView b:new TextView[]{settings,shuffle}){
+            b.setPadding(dp(3),0,dp(3),0);
+            b.setSingleLine();
+            b.setAutoSizeTextTypeUniformWithConfiguration(6,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        }
+        options.addView(settings,row(half,bh));
+        options.addView(new Space(this),row(dp(6),1));
+        options.addView(shuffle,row(half,bh));
+        menu.addView(options,row(bw,bh));
         gap(menu,height<dp(400)?5:10);
         menu.addView(action("Open save folder",false,()->GameFolders.open(this,false)),row(bw,bh));
         gap(menu,height<dp(400)?5:10);

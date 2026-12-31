@@ -11,6 +11,7 @@
 #include <openssl/sha.h>
 #include "name.hpp"
 #include <fstream>
+#include <filesystem>
 #include "port/platform.hpp"
 #include "port/render/device.hpp"
 #include "port/render/item_rings.hpp"
@@ -876,6 +877,15 @@ struct Desktop {
 };
 
 int runGame(const char* pins){
+    // prepare.py keeps imported data and mods next to each isolated save bank.
+    unsigned seed{};
+    const auto bank=std::filesystem::current_path().filename().wstring();
+    if(bank.starts_with(L"random-")){
+        if(bank.size()<8 || bank.size()>16 || bank.find_first_not_of(L"0123456789",7)!=bank.npos)
+            throw std::runtime_error("Invalid randomizer folder");
+        seed=unsigned(std::stoul(bank.substr(7)));
+        if(!seed)throw std::runtime_error("Invalid randomizer seed");
+    }
     auto d=std::make_unique<Desktop>();
 #ifdef TERMINA_BOOT
     auto app=openSession(".",[](void* raw,const char* name,const void* data,size_t bytes){
@@ -885,7 +895,7 @@ int runGame(const char* pins){
             return SHA256(static_cast<const unsigned char*>(data),bytes,digest) &&
                    !memcmp(digest,static_cast<const char*>(raw)+32*i,32);
         return false;
-    },const_cast<char*>(pins));
+    },const_cast<char*>(pins),seed);
     if(!app)throw std::runtime_error("Session load failed");
     Desktop::Guard guard{*d};
     d->start(*app);
@@ -906,6 +916,7 @@ int runGame(const char* pins){
     if(pack==MAP_FAILED||!saria_open_assets(&app->assets,pack,bytes)||!app->saves.openDirectory(".")||!app->initialize())
         throw std::runtime_error("Game load failed");
     app->mods.mount(".",app->assets,app->assets,false);
+    app->mods.shuffle.init(app->assets,false,seed);
     Desktop::Guard guard{*d};
     d->start(*app);
     app->epoch=Platform::Clock::now();

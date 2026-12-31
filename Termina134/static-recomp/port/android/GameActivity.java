@@ -93,137 +93,83 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
     private static native void submitName(long session, String name);
     private android.app.Dialog nameDialog;
 
-    // Native view for the host name applet. Keep the 12-column file menu
-    // order, with the same positions for focus, touch and controller input.
+    private static native long nameOpen(AssetManager assets);
+    private static native String nameInput(long grid,int op,int x,int y);
+    private static native void nameDraw(long grid,int width,int height,int[] colors);
+    private static native void nameClose(long grid);
     private final class NameGrid extends View {
-        private final String regular="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.,!'?+/";
-        private final String extra="!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~0123456789 A";
-        private final android.graphics.Paint paint=new android.graphics.Paint(3);
-        private final android.graphics.RectF box=new android.graphics.RectF();
         private final long owner;
-        private String value="Link";
-        private int selected=0,pressed=-1;
-        private boolean caps=true,symbols=false,replace=true;
-        private float scale=1,left,top;
-
-        NameGrid(long handle){
+        private long handle;
+        private int w,h,stickX,stickY;
+        private int[] colors;
+        private android.graphics.Bitmap bitmap;
+        private final android.graphics.Rect dst=new android.graphics.Rect();
+        private final android.graphics.Paint paint=new android.graphics.Paint(3);
+        NameGrid(long sessionId){
             super(GameActivity.this);
-            owner=handle;
-            paint.setTypeface(android.graphics.Typeface.createFromAsset(getAssets(),"map/latin.ttf"));
-            paint.setTextAlign(android.graphics.Paint.Align.CENTER);
+            owner=sessionId;
+            handle=nameOpen(getAssets());
             setFocusableInTouchMode(true);
-            setContentDescription("Enter your name");
+            setBackgroundColor(0xff080604);
         }
-        private String label(int i){
-            switch(i){
-            case 44:return caps?"abc":"ABC";
-            case 45:return symbols?"A-Z":"#+=";
-            case 46:return "Del";
-            case 47:return "OK";
-            case 48:return "Backspace";
-            case 49:return "Space";
-            case 50:return "Continue";
-            default:char c=(symbols?extra:regular).charAt(i);
-                return String.valueOf(caps?c:Character.toLowerCase(c));
+        void release(){
+            nameClose(handle);
+            handle=0;
+        }
+        @Override protected void onSizeChanged(int width,int height,int oldW,int oldH){
+            if(width<1||height<1)return;
+            float ratio=Math.min(1f,Math.min(1920f/width,1080f/height));
+            w=Math.max(1,Math.round(width*ratio));
+            h=Math.max(1,Math.round(height*ratio));
+            colors=new int[w*h];
+            bitmap=android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888);
+            dst.set(0,0,width,height);
+        }
+        @Override protected void onDraw(android.graphics.Canvas canvas){
+            if(handle==0||bitmap==null)return;
+            nameDraw(handle,w,h,colors);
+            bitmap.setPixels(colors,0,w,0,0,w,h);
+            canvas.drawBitmap(bitmap,null,dst,paint);
+        }
+        private void send(int op,int x,int y){
+            if(handle==0||session!=owner||isFinishing()||nameDialog==null)return;
+            String answer=nameInput(handle,op,x,y);
+            if(answer==null){invalidate();return;}
+            submitName(owner,answer);
+            nameDialog.dismiss();
+        }
+        @Override public boolean onTouchEvent(MotionEvent e){
+            switch(e.getActionMasked()){
+            case MotionEvent.ACTION_DOWN:case MotionEvent.ACTION_UP:case MotionEvent.ACTION_MOVE:
+                int op=e.getActionMasked()==MotionEvent.ACTION_DOWN?1:e.getActionMasked()==MotionEvent.ACTION_UP?3:2;
+                send(op,(int)(e.getX()*w/getWidth()),(int)(e.getY()*h/getHeight()));break;
+            case MotionEvent.ACTION_CANCEL:send(3,-100,-100);break;
             }
+            return true;
         }
-        private void rect(int i){
-            int x=26+(i%12)*34,y=74+(i/12)*34;
-            if(i>=48){x=26+(i-48)*136;box.set(x,216,x+132,250);}
-            else box.set(x,y,x+32,y+32);
+        private int axis(MotionEvent e,int hat,int stick){
+            float value=e.getAxisValue(hat)+e.getAxisValue(stick);
+            return value>.55f?1:value<-.55f?-1:0;
         }
-        private void type(char c){
-            if(replace)value="";
-            replace=false;
-            if(value.length()<8){value+=c;if(value.length()==1)caps=false;}
-            invalidate();
+        @Override public boolean onGenericMotionEvent(MotionEvent e){
+            if(!e.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK))return super.onGenericMotionEvent(e);
+            int x=axis(e,MotionEvent.AXIS_HAT_X,MotionEvent.AXIS_X);
+            int y=axis(e,MotionEvent.AXIS_HAT_Y,MotionEvent.AXIS_Y);
+            if(x!=0&&x!=stickX)send(4,x,0);
+            if(y!=0&&y!=stickY)send(5,y,0);
+            stickX=x;stickY=y;return true;
         }
-        private void action(int i){
-            if(i==50||i==47){
-                if(value.trim().isEmpty()||session!=owner||isFinishing()||nameDialog==null)return;
-                submitName(owner,value);
-                nameDialog.dismiss();
-            }else if(i==44)caps=!caps;
-            else if(i==45)symbols=!symbols;
-            else if(i==48||i==46){
-                value=replace||value.isEmpty()?"":value.substring(0,value.length()-1);
-                replace=false;
-            }else if(i==49)type(' ');
-            else if(i>=0&&i<44)type(label(i).charAt(0));
-            invalidate();
-        }
-        private void text(android.graphics.Canvas c,String s,float x,float y,int size,int color,float width){
-            paint.setTextSize(size);
-            if(paint.measureText(s)>width)paint.setTextSize(size*width/paint.measureText(s));
-            paint.setColor(color);
-            paint.setShadowLayer(1,0,1.3f,0xaa000000);
-            c.drawText(s,x,y-(paint.descent()+paint.ascent())*.5f,paint);
-            paint.clearShadowLayer();
-        }
-        @Override protected void onDraw(android.graphics.Canvas c){
-            c.drawColor(0xff150e17);
-            scale=Math.min(getWidth()/456f,getHeight()/266f);
-            left=(getWidth()-456*scale)/2;top=(getHeight()-266*scale)/2;
-            c.save();c.translate(left,top);c.scale(scale,scale);
-            paint.setShader(new android.graphics.LinearGradient(0,0,0,266,0xff3d272b,0xff201319,android.graphics.Shader.TileMode.CLAMP));
-            c.drawRect(0,0,456,266,paint);paint.setShader(null);
-            int gold=0xffffde93;
-            text(c,"Enter your name",228,18,16,gold,385);
-            for(int i=0;i<8;i++){
-                int x=112+i*29;
-                paint.setColor(replace||i==value.length()?gold:0xff8a6853);
-                c.drawRect(x,59,x+26,60,paint);
-                if(i<value.length())text(c,value.substring(i,i+1),x+13,44,21,0xfffff8de,25);
-            }
-            paint.setColor(0xff94653f);c.drawRect(24,66,432,67,paint);
-            for(int i=0;i<51;i++){
-                rect(i);
-                if(i==selected||i>=48){
-                    paint.setColor(i==selected?gold:0xff895d41);
-                    c.drawRoundRect(box,5,5,paint);box.inset(1,1);
-                    paint.setColor(i==selected?0xff7a4322:0xff412a29);
-                    c.drawRoundRect(box,4,4,paint);
-                }
-                text(c,label(i),box.centerX(),box.centerY(),i<44?16:i<48?10:13,
-                        i==selected?0xfffff571:0xfff4e6ce,box.width()-4);
-            }
-            c.restore();
-        }
-        @Override public boolean onTouchEvent(android.view.MotionEvent e){
-            int hit=-1;
-            for(int i=0;i<51;i++){
-                rect(i);
-                if(box.contains((e.getX()-left)/scale,(e.getY()-top)/scale)){hit=i;break;}
-            }
-            int event=e.getActionMasked();
-            if(event==android.view.MotionEvent.ACTION_DOWN)pressed=hit;
-            if(hit>=0)selected=hit;
-            if(event==android.view.MotionEvent.ACTION_UP){
-                if(hit>=0&&hit==pressed){performClick();action(hit);}
-                pressed=-1;
-            }
-            if(event==android.view.MotionEvent.ACTION_CANCEL)pressed=-1;
-            invalidate();return true;
-        }
-        @Override public boolean performClick(){super.performClick();return true;}
         @Override public boolean onKeyDown(int k,KeyEvent e){
             switch(k){
-            case KeyEvent.KEYCODE_DPAD_RIGHT:case KeyEvent.KEYCODE_DPAD_LEFT:{
-                int n=selected<48?12:3,d=k==KeyEvent.KEYCODE_DPAD_RIGHT?1:-1;
-                selected=selected/n*n+(selected%n+n+d)%n;break;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:case KeyEvent.KEYCODE_DPAD_LEFT:send(4,k==KeyEvent.KEYCODE_DPAD_RIGHT?1:-1,0);break;
+            case KeyEvent.KEYCODE_DPAD_DOWN:case KeyEvent.KEYCODE_DPAD_UP:send(5,k==KeyEvent.KEYCODE_DPAD_DOWN?1:-1,0);break;
+            case KeyEvent.KEYCODE_BUTTON_A:case KeyEvent.KEYCODE_DPAD_CENTER:send(6,0,0);break;
+            case KeyEvent.KEYCODE_BUTTON_B:case KeyEvent.KEYCODE_DEL:send(9,0,0);break;
+            case KeyEvent.KEYCODE_BUTTON_START:case KeyEvent.KEYCODE_ENTER:send(8,0,0);break;
+            case KeyEvent.KEYCODE_BUTTON_L1:case KeyEvent.KEYCODE_BUTTON_R1:case KeyEvent.KEYCODE_TAB:send(10,0,0);break;
+            default:int c=e.getUnicodeChar();if(c<32)return super.onKeyDown(k,e);send(7,c,0);
             }
-            case KeyEvent.KEYCODE_DPAD_DOWN:case KeyEvent.KEYCODE_DPAD_UP:{
-                int d=k==KeyEvent.KEYCODE_DPAD_DOWN?1:-1;
-                selected=selected>=48?(selected-48)*4+2+(d<0?36:0):
-                    (selected<12&&d<0)||(selected>=36&&d>0)?48+selected%12/4:selected+12*d;break;
-            }
-            case KeyEvent.KEYCODE_BUTTON_A:case KeyEvent.KEYCODE_DPAD_CENTER:action(selected);break;
-            case KeyEvent.KEYCODE_BUTTON_B:case KeyEvent.KEYCODE_DEL:action(48);break;
-            case KeyEvent.KEYCODE_BUTTON_START:case KeyEvent.KEYCODE_ENTER:action(50);break;
-            default:int c=e.getUnicodeChar();if(c<32||c>126)return super.onKeyDown(k,e);
-                type((char)c);
-            }
-            invalidate();return true;
+            return true;
         }
     }
     private void onNameRequested(long handle) {
@@ -231,15 +177,17 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
             if (handle != session || isDestroyed() || isFinishing() || nameDialog != null) return;
             android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Material_NoActionBar_Fullscreen);
             NameGrid grid=new NameGrid(handle);
+            if(grid.handle==0){submitName(handle,"");return;}
             dialog.setContentView(grid);
-            dialog.setOnCancelListener(d -> finish());
-            dialog.setOnDismissListener(d -> { if (nameDialog == d) nameDialog = null; });
+            dialog.setOnCancelListener(d -> { if(session==handle)submitName(handle,""); });
+            dialog.setOnDismissListener(d -> { grid.release(); if (nameDialog == d) nameDialog = null; });
             nameDialog=dialog;
             dialog.show();
+            dialog.getWindow().setLayout(-1,-1);
             grid.requestFocus();
         });
     }
-    private native long start(Surface window, AssetManager assets, String dir, String packageName,long reportId);
+    private native long start(Surface window, AssetManager assets, String dir, String packageName,long reportId,int seed);
     private static native void surface(long session, Surface window);
     private static native void active(long session, boolean active, int rotation);
     private static native void input(long session, int[] keys, int count, float x, float y, int u, int v);
@@ -824,7 +772,7 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
                 return;
             }
             tune(options.flags(),options.tuning());
-            session = start(holder.getSurface(), getAssets(), getFilesDir().getAbsolutePath(), getPackageName(),journal.id);
+            session = start(holder.getSurface(), getAssets(), getFilesDir().getAbsolutePath(), getPackageName(),journal.id,getIntent().getIntExtra("chestSeed",0));
             if (session == 0) {
                 journal.append("START_FAILED");
                 Toast.makeText(this, "Unable to open the prepared game.", Toast.LENGTH_LONG).show();

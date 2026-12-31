@@ -158,7 +158,7 @@ def graphics(game, folder):
     ensure(folder, ROOT, 'mm' if game=='MM3D' else 'oot-win')
 
 
-def check_startup(game, folder, rows, play=False):
+def check_startup(game, folder, rows, play=False, seed=0):
     pins = expected(game, folder)
     def read_verified(name):
         data = (folder/name).read_bytes()
@@ -180,7 +180,9 @@ def check_startup(game, folder, rows, play=False):
         text = image[:3971496]
         mapping = b''
     if play:
-        saves=folder.parent/'saves'
+        if not 0<=seed<=999999999:
+            raise ValueError("Invalid randomizer seed")
+        saves=folder.parent/(f'random-{seed}' if seed else 'saves')
         saves.mkdir(exist_ok=True)
         log.stage('Loading play.dll')
         try:
@@ -247,6 +249,7 @@ def main():
     parser = argparse.ArgumentParser(prog=game+'.exe', description='Windows x64 game and import utility')
     parser.add_argument('source', nargs='?', type=Path)
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--seed', type=int, default=0)
     parser.add_argument('--play', action='store_true', help='Launch after import or verification')
     parser.add_argument('--verify', action='store_true')
     parser.add_argument('--show-error', action='store_true', help=argparse.SUPPRESS)
@@ -269,7 +272,7 @@ def main():
             parser.error('A local game file or --verify is required.')
         phase = 'game session' if args.play else 'startup'
         log.stage(phase)
-        summary = check_startup(game, target, rows, args.play) or ""
+        summary = check_startup(game, target, rows, args.play, args.seed) or ""
         success = True
     except Exception as error:
         # Report internal statuses, never the user's ROM location.

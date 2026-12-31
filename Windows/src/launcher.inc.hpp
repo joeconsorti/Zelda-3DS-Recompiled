@@ -24,8 +24,33 @@ int focus=Start;
 HWND tracked{};
 bool nav=false,modal=false,dragging=false;
 std::vector<wchar_t> selectedFile;
+unsigned seed{};
+static INT_PTR CALLBACK seedProc(HWND d,UINT msg,WPARAM w,LPARAM user){
+    if(msg==WM_INITDIALOG){
+        SetWindowLongPtrW(d,GWLP_USERDATA,user);
+        auto n=GetPrivateProfileIntW(game,L"ChestSeed",1,profilePath().c_str());
+        SendDlgItemMessageW(d,602,EM_SETLIMITTEXT,9,0);
+        SetDlgItemInt(d,602,n,FALSE);
+        SendDlgItemMessageW(d,602,EM_SETSEL,0,-1);
+        return TRUE;
+    }
+    if(msg==WM_COMMAND){
+        switch(LOWORD(w)){
+        case IDCANCEL:EndDialog(d,0);return TRUE;
+        case 603:SetDlgItemInt(d,602,1+unsigned(GetTickCount64()%999999999),FALSE);return TRUE;
+        case IDOK:{
+            BOOL ok{};
+            unsigned n=GetDlgItemInt(d,602,&ok,FALSE);
+            if(!ok||!n||n>999999999){MessageBeep(MB_ICONWARNING);return TRUE;}
+            *reinterpret_cast<unsigned*>(GetWindowLongPtrW(d,GWLP_USERDATA))=n;
+            if(ensureProfile())WritePrivateProfileStringW(game,L"ChestSeed",std::to_wstring(n).c_str(),profilePath().c_str());
+            EndDialog(d,IDOK);return TRUE;
+        }}
+    }
+    return FALSE;
+}
 const wchar_t* caption(int id)const{
-    const wchar_t* labels[]={installed?L"Start game":L"Choose game file",L"Settings",
+    const wchar_t* labels[]={installed?L"Start game":L"Choose game file",L"Settings",L"Randomizer",
                              L"Open save folder",L"Textures & mods",L"Save report"};
     return labels[id];
 }
@@ -58,7 +83,8 @@ static Layout layout(int width,int height,int dpi,bool ready){
     l.top=l.pane.top+(high(l.pane)-l.px(total))/2;
     int x=l.center-l.px(159),y=l.top+l.px(116),right=l.center+l.px(159);
     l.box[Start]={x,y,right,y+l.px(56)};
-    l.box[Settings]={x,y+l.px(68),right,y+l.px(120)};
+    l.box[Settings]={x,y+l.px(68),x+l.px(154),y+l.px(120)};
+    l.box[Shuffle]={x+l.px(164),y+l.px(68),right,y+l.px(120)};
     for(int i=0;i<3;++i)
         l.box[Folder+i]={x+l.px(i*110),y+l.px(150),x+l.px(i*110+98),y+l.px(230)};
     return l;
@@ -185,6 +211,10 @@ static void symbol(Graphics& g,int id,float cx,float cy,float scale,DWORD tint){
     if(id==Start){
         PointF pts[]={{-5,-8},{8,0},{-5,8}};
         SolidBrush fill{Color(tint)};g.FillPolygon(&fill,pts,3);
+    }else if(id==Shuffle){
+        g.DrawLine(&p,-8,-5,-4,-5);g.DrawLine(&p,-4,-5,4,5);g.DrawLine(&p,4,5,9,5);
+        g.DrawLine(&p,-8,5,-4,5);g.DrawLine(&p,-4,5,4,-5);g.DrawLine(&p,4,-5,9,-5);
+        for(int y:{-5,5}){g.DrawLine(&p,6,y-3,9,y);g.DrawLine(&p,6,y+3,9,y);}
     }else if(id==Settings){
         for(int i=-1;i<=1;++i){
             int x=i?-3:4,y=i*6;
@@ -235,7 +265,7 @@ void drawButton(const DRAWITEMSTRUCT& item){
             surface(g,r,0,paper,8*s,std::max(1.f,s));
         }
         auto& f=Face::get(204);
-        const wchar_t* labels[]={caption(Start),L"Settings",L"Saves",L"Mods",L"Report"};
+        const wchar_t* labels[]={caption(Start),L"Settings",L"Randomizer",L"Saves",L"Mods",L"Report"};
         const float delta=down?s:0.f;
         if(small){
             symbol(g,id,width*.5f,27*s+delta,s,gold);
@@ -283,6 +313,10 @@ void choose(int id){
             if(GetOpenFileNameW(&file))play=done=true;
             else if(CommDlgExtendedError())MessageBoxW(w,L"Unable to open the file picker.",L"Choose game file",MB_ICONERROR);
         }
+    }else if(id==Shuffle){
+        if(!installed)MessageBoxW(w,L"Finish importing your game first.",L"Randomizer",MB_OK);
+        else if(DialogBoxParamW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(601),w,seedProc,
+                               reinterpret_cast<LPARAM>(&seed))==IDOK)play=done=true;
     }else if(id==Settings)settingsWindow(w);
     else if(id==Reports)exportReport();
     else if(id==Folder||id==Textures){
@@ -307,7 +341,7 @@ bool key(int k,bool repeat=false){
     switch(k){
     case VK_F2:if(!repeat)choose(Settings);break;
     case VK_ESCAPE:done=true;break;
-    case VK_UP:navigate(focus>=Folder?Settings:focus==Start?Reports:Start);break;
+    case VK_UP:navigate(focus>=Folder?Shuffle:focus==Start?Reports:focus-1);break;
     case VK_DOWN:navigate(focus>=Folder?Start:focus+1);break;
     case VK_TAB:navigate(focus+((GetKeyState(VK_SHIFT)&0x8000)?-1:1));break;
     case VK_LEFT:navigate(focus-1);break;

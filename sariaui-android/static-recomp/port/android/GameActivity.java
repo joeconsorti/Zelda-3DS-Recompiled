@@ -73,7 +73,7 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
     private boolean actionPrompts,vanillaButtons;
     private static native long equipment(long session);
     private static native void statistics(long session, long[] counts, boolean enabled);
-    private native long start(Surface window, AssetManager assets, String dir, String packageName,long reportId);
+    private native long start(Surface window, AssetManager assets, String dir, String packageName,long reportId,int seed);
     private static native void surface(long session, Surface window);
     private static native void active(long session, boolean active, int rotation);
     private static native void input(long session, int[] keys, int count, float x, float y, int u, int v);
@@ -614,7 +614,7 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
                 finish();
                 return;
             }
-            session = start(holder.getSurface(), getAssets(), getFilesDir().getAbsolutePath(), getPackageName(),journal.id);
+            session = start(holder.getSurface(), getAssets(), getFilesDir().getAbsolutePath(), getPackageName(),journal.id,getIntent().getIntExtra("chestSeed",0));
             if (session == 0) {
                 journal.append("START_FAILED");
                 Toast.makeText(this, "Unable to open the prepared game.", Toast.LENGTH_LONG).show();

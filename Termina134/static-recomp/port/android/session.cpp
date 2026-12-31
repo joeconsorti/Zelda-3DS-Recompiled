@@ -5,6 +5,7 @@
 #include "../../mm_overlay.hpp"
 #ifdef TERMINA_SESSION
 #include "../../mm_session.hpp"
+#include "oot3d/name_host.h"
 #include "../../mm_atlas.hpp"
 #include "../../mm_map_owl.hpp"
 #include "../../mm_inventory_skin.hpp"
@@ -770,7 +771,7 @@ struct Session {
 };
 #define API extern "C" __attribute__((visibility("default")))
 static Session* createSession(ANativeWindow* window,AAssetManager* manager,const char* files,
-                              const char* package,JNIEnv* env,jobject owner,jlong reportId=0){
+                              const char* package,JNIEnv* env,jobject owner,jlong reportId=0,unsigned seed=0){
     if(!window || !manager || !files || !package)return nullptr;
 #ifdef TERMINA_SESSION
     if(!env || !owner)return nullptr;
@@ -778,7 +779,7 @@ static Session* createSession(ANativeWindow* window,AAssetManager* manager,const
     if(!type)return nullptr;
     InputVerifier v{env,type,env->GetStaticMethodID(type,"verifyCompiledInput","(Ljava/nio/ByteBuffer;Ljava/lang/String;)Z")};
     if(!v.digest)return nullptr;
-    auto runtime=openSession(files,InputVerifier::verify,&v);
+    auto runtime=openSession(files,InputVerifier::verify,&v,seed);
     env->DeleteLocalRef(type);
     if(!runtime)return nullptr;
     auto s=new(std::nothrow) Session(std::move(runtime));
@@ -875,32 +876,62 @@ API void saria_destroy(Session* s){delete s;}
 
 namespace saria::port {
 API JNIEXPORT jlong JNICALL Java_org_saria_termina_GameActivity_start(
-    JNIEnv* env,jobject owner,jobject surface,jobject assets,jstring files,jstring package,jlong reportId){
+    JNIEnv* env,jobject owner,jobject surface,jobject assets,jstring files,jstring package,jlong reportId,jint seed){
     auto* window=ANativeWindow_fromSurface(env,surface);
     if(!window)return 0;
     const char* dir=env->GetStringUTFChars(files,nullptr);
     const char* id=dir?env->GetStringUTFChars(package,nullptr):nullptr;
-    auto* session=id?createSession(window,AAssetManager_fromJava(env,assets),dir,id,env,owner,reportId):nullptr;
+    auto* session=id?createSession(window,AAssetManager_fromJava(env,assets),dir,id,env,owner,reportId,seed):nullptr;
     if(id)env->ReleaseStringUTFChars(package,id);
     if(dir)env->ReleaseStringUTFChars(files,dir);
     ANativeWindow_release(window);
     return reinterpret_cast<jlong>(session);
 }
+#ifdef TERMINA_SESSION
+using NameGrid=saria::naming::Grid;
+API JNIEXPORT jlong JNICALL Java_org_saria_termina_GameActivity_nameOpen(
+    JNIEnv* env,jclass,jobject manager){
+    auto* assets=AAssetManager_fromJava(env,manager);
+    if(!assets)return 0;
+    auto* asset=AAssetManager_open(assets,"map/latin.ttf",AASSET_MODE_BUFFER);
+    if(!asset)return 0;
+    auto grid=std::make_unique<NameGrid>();
+    if(auto* data=AAsset_getBuffer(asset))
+        grid->init(static_cast<const unsigned char*>(data),AAsset_getLength(asset));
+    AAsset_close(asset);
+    return grid->ready?reinterpret_cast<jlong>(grid.release()):0;
+}
+API JNIEXPORT jstring JNICALL Java_org_saria_termina_GameActivity_nameInput(
+    JNIEnv* env,jclass,jlong handle,jint op,jint a,jint b){
+    auto* grid=reinterpret_cast<NameGrid*>(handle);
+    if(!grid || !grid->event(op,a,b))return nullptr;
+    return env->NewStringUTF(grid->result().c_str());
+}
+API JNIEXPORT void JNICALL Java_org_saria_termina_GameActivity_nameDraw(
+    JNIEnv* env,jclass,jlong handle,jint width,jint height,jintArray colors){
+    auto* grid=reinterpret_cast<NameGrid*>(handle);
+    if(!grid || width<1 || height<1 || width>1920 || height>1080 ||
+       !colors || env->GetArrayLength(colors)<width*height)return;
+    grid->resize(width,height);
+    grid->draw();
+    env->SetIntArrayRegion(colors,0,width*height,reinterpret_cast<const jint*>(grid->pixels.data()));
+}
+API JNIEXPORT void JNICALL Java_org_saria_termina_GameActivity_nameClose(
+    JNIEnv*,jclass,jlong handle){
+    delete reinterpret_cast<NameGrid*>(handle);
+}
+#endif
 API JNIEXPORT void JNICALL Java_org_saria_termina_GameActivity_submitName(
     JNIEnv* env,jclass,jlong handle,jstring name){
 #ifdef TERMINA_SESSION
     auto* s=reinterpret_cast<Session*>(handle);
     if(!s || !name)return;
     const auto n=env->GetStringLength(name);
-    if(n<1 || n>8)return;
-    jchar chars[8];
-    env->GetStringRegion(name,0,n,chars);
-    if(env->ExceptionCheck())return;
-    std::string text;
-    for(int i=0;i<n;++i){
-        if(chars[i]<32 || chars[i]>126)return;
-        text+=char(chars[i]);
-    }
+    if(n>8)return;
+    auto* chars=env->GetStringUTFChars(name,nullptr);
+    if(!chars)return;
+    std::string text(chars);
+    env->ReleaseStringUTFChars(name,chars);
     {
         std::lock_guard lock(s->mutex);
         if(!s->awaitingName || s->app.cancelled)return;

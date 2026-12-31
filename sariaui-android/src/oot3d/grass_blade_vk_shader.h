@@ -138,6 +138,15 @@ void main() {
         lateral *= 1.0-nearby*(0.13+0.09*seed);
         lateral += vec2(-wind_dir.y,wind_dir.x) * split * height * nearby * t*t;
         height *= 1.0+nearby*face*(seed-0.42)*0.23;
+        // A minority of stems arch back over their middle joint. Both
+        // ribbons share this root-stable curve, including in a replay.
+        float hook = smoothstep(0.61,0.92,fract(seed*13.71)) * nearby;
+        vec2 axis = vec2(cos(width_angle_phase_shade.y),sin(width_angle_phase_shade.y));
+        axis *= seed < 0.5 ? -1.0 : 1.0;
+        float arch = t*(0.62-0.84*t);
+        lateral += axis * (hook*height*arch);
+        // Lower the tip without moving the roots or compressing the base.
+        height *= 1.0 - 0.28*hook*t*t;
         card_uv = vec2(side, nearby);
     }
     float bend = 0.0;

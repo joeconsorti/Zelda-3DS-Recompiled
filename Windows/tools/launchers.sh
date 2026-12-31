@@ -34,6 +34,18 @@ for game in OOT3D MM3D; do
   fi
   printf '202 RCDATA "%s"\n' "$art" >> "$out/game.rc"
   cat >> "$out/game.rc" <<RC
+601 DIALOGEX 0, 0, 263, 111
+STYLE 0x80C800C0
+CAPTION "Chest randomizer"
+FONT 10, "Segoe UI"
+BEGIN
+    LTEXT "Shuffle optional chest rewards. Each seed has its own save slots. Enter the same seed to resume.", -1, 10, 10, 243, 29
+    LTEXT "Seed", -1, 10, 51, 31, 14
+    EDITTEXT 602, 43, 48, 112, 17, 0x50012080
+    PUSHBUTTON "Roll seed", 603, 163, 47, 88, 19
+    PUSHBUTTON "Back", 2, 102, 81, 70, 20
+    DEFPUSHBUTTON "Play", 1, 181, 81, 70, 20
+END
 1 VERSIONINFO
 FILEVERSION 0,1,3,0
 PRODUCTVERSION 0,1,3,0

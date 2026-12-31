@@ -497,19 +497,21 @@ struct Session : WindowPresenter {
 };
 #define API extern "C" __attribute__((visibility("default")))
 static Session* createSession(ANativeWindow* window,AAssetManager* manager,const char* files,
-                              const char* package,JNIEnv* env,jobject owner,jlong reportId=0){
+                              const char* package,JNIEnv* env,jobject owner,jlong reportId=0,unsigned seed=0){
     if(!window || !manager || !files || !package)return nullptr;
     auto s=new(std::nothrow) Session();
     if(!s)return nullptr;
     s->package=package;
     ANativeWindow_acquire(window);
     s->window=window;
-    if(!s->mapping.open(manager,s->app.assets,files) || !s->app.saves.openDirectory(files) ||
+    const auto saveDir=seed?std::string(files)+"/random-"+std::to_string(seed):std::string(files);
+    if(!s->mapping.open(manager,s->app.assets,files) || !s->app.saves.openDirectory(saveDir.c_str()) ||
        !s->app.initialize()){
         delete s;
         return nullptr;
     }
     s->app.mods.mount(files,s->app.assets,s->app.assets,false);
+    s->app.mods.shuffle.init(s->app.assets,false,seed);
     auto* config=AConfiguration_new();
     if(config){
         char language[2]{};
@@ -592,13 +594,13 @@ API void saria_destroy(Session* s){delete s;}
 
 namespace saria::port {
 API JNIEXPORT jlong JNICALL Java_org_saria_port_GameActivity_start(
-    JNIEnv* env,jobject owner,jobject surface,jobject assets,jstring files,jstring package,jlong reportId){
+    JNIEnv* env,jobject owner,jobject surface,jobject assets,jstring files,jstring package,jlong reportId,jint seed){
     auto* window=ANativeWindow_fromSurface(env,surface);
     if(!window)return 0;
     const char* dir=env->GetStringUTFChars(files,nullptr);
     const char* id=dir?env->GetStringUTFChars(package,nullptr):nullptr;
     OOT3D::HDFont::SetMode(OOT3D::HDFont::Heavy);
-    auto* session=id?createSession(window,AAssetManager_fromJava(env,assets),dir,id,env,owner,reportId):nullptr;
+    auto* session=id?createSession(window,AAssetManager_fromJava(env,assets),dir,id,env,owner,reportId,seed):nullptr;
     if(id)env->ReleaseStringUTFChars(package,id);
     if(dir)env->ReleaseStringUTFChars(files,dir);
     ANativeWindow_release(window);

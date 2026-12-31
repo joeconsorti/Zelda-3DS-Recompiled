@@ -8,7 +8,7 @@ namespace saria::port {
 using VerifyInput=bool (*)(void*,const char*,const void*,size_t);
 struct ReleaseSession {void operator()(Platform*)const;};
 using LiveSession=std::unique_ptr<Platform,ReleaseSession>;
-LiveSession openSession(const char* files,VerifyInput verify,void* user);
+LiveSession openSession(const char* files,VerifyInput verify,void* user,unsigned seed=0);
 const Assets& sessionScene(const Platform&);
 using RequestName=bool (*)(Platform&,std::string&);
 Status playSession(Platform&,RequestName=nullptr);

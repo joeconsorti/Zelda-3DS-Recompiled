@@ -33,7 +33,7 @@ void trimSession(Platform& p){
     graphics.sprites.livePixels.clear();
 #endif
 }
-LiveSession openSession(const char* files,VerifyInput verify,void* user){
+LiveSession openSession(const char* files,VerifyInput verify,void* user,unsigned seed){
     if(!files || !*files || !verify)return {};
     try{
         auto b=std::make_unique<Boot>();
@@ -53,9 +53,14 @@ LiveSession openSession(const char* files,VerifyInput verify,void* user){
            !read("thumb.txt",137056,b->thumbTable))return {};
         if(!b->pack.open((root+"pack").c_str()))return {};
         b->assets=b->pack.view();
+        std::string saveDir(files);
+#ifndef _WIN32
+        if(seed)saveDir+="/random-"+std::to_string(seed);
+#endif
         if(b->pack.count()!=6388 || !b->graphics.open(*b,(root+"scene.bin").c_str(),true) ||
-           !b->saves.openDirectory(files,true))return {};
+           !b->saves.openDirectory(saveDir.c_str(),true))return {};
         b->mods.mount(files,b->assets,b->graphics.sidecar,true);
+        b->mods.shuffle.init(b->assets,true,seed);
         auto& scene=b->graphics.scene;
         scene.recoveryOwner=b.get();
         scene.recovered=[](void* owner,const char* what,U id,U detail){

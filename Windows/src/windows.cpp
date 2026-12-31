@@ -74,9 +74,11 @@ int wmain(int argc, wchar_t** argv) {
         installed = home && std::filesystem::is_regular_file(
             std::filesystem::path(home) / "Recompiled" / title / "data" / "initial.bin", ec);
     }
+    std::wstring seed;
     if(interactive){
         desktop::Menu home;
         if(!home.run(nullptr,installed))return 0;
+        if(home.seed)seed=std::to_wstring(home.seed);
         if(!installed)selected=std::move(home.selectedFile);
     }
     auto module = LoadLibraryExW(dll.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
@@ -91,10 +93,11 @@ int wmain(int argc, wchar_t** argv) {
     wchar_t isolated[] = L"-IB";
     std::vector<wchar_t*> args{python.data(),isolated,script.data(),title.data()};
     wchar_t showError[] = L"--show-error";
-    wchar_t play[] = L"--play";
+    wchar_t play[] = L"--play", seedFlag[]=L"--seed";
     if (interactive) {
         args.push_back(showError);
         args.push_back(play);
+        if(!seed.empty()){args.push_back(seedFlag);args.push_back(seed.data());}
         args.push_back(installed ? verify : selected.data());
     } else args.insert(args.end(),argv+1,argv+argc);
     args.push_back(nullptr);
