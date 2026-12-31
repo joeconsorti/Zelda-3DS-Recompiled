@@ -16,6 +16,8 @@ int main(int argc,char** argv){
  text[0x3c0/4]=0x30012002;text[0x3c4/4]=0x4770;
  text[0x3cc/4]=0x47706000;
  game.enableEmergency(rescue,{text.data(),(0x61cfb4-phone::base)/4});
+ std::memcpy(ram.data(),text.data(),text.size()*4);
+ game.indexThumb(0x2ff7bf,0x622ea4);
  rescue.log.openNew(argv[1]);
  Context init{};init.ram=ram.data();init.base=phone::base;init.size=ram.size();
  init.scheduled=true;init.remaining=4;init.r[1]=0x1003c1;init.thumb_pages=pages;
@@ -29,7 +31,7 @@ int main(int argc,char** argv){
  U cursor=0x710000,ch=0x3042;
  transfer(c,0x70000c,c.r[1],4,false);transfer(c,0x700010,cursor,4,false);transfer(c,cursor,ch,2,false);
  assert(game.run(&c,0x622ea4)==timeslice && c.r[0]==ch);
- assert(rescue.slots==101 && !rescue.log.errors);
+ assert(rescue.slots==96 && !rescue.log.errors);
  constexpr U hole=~0u,ret=0xe12fff1e;
  std::array<U,4> source{0xe2844001,0xe2844001,ret,ret},partial{hole,hole,ret,ret};
  phone::GameOptions opt{};opt.flat_image=true;

@@ -1,30 +1,54 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include "backend.hpp"
+#include "port/emergency_leaf.hpp"
 #include "port/render_journal.hpp"
 #include <array>
 #ifdef TERMINA_BOOT
 #include "port/thumb_recovery.hpp"
+#include "port/formatter.hpp"
 #else
 #include "port/arm_recovery.hpp"
 #endif
 
 namespace saria::win64 {
+
+// A gap may be reached by a direct call, an indirect jump or ordinary
+// fallthrough. The next slot must be compiled. Never interpret translated
+// Thumb slots, a known Thumb halfword or any bytes beyond original text.
+inline U recoverGap(port::RecoveryLimits& limits,Context& c,Status reason,Wide elapsed,
+                    std::span<const U> text,std::span<const U> slots,
+                    [[maybe_unused]] const std::unordered_map<U,U>& redirects){
+    if(!c.scheduled || !c.remaining || c.remaining>>63 || slots.size()!=text.size())return 0;
+#ifdef TERMINA_BOOT
+    constexpr U originalWords=(0x61cfb4-phone::base)/4;
+    if(slots.size()>originalWords)slots=slots.first(originalWords);
+#endif
+    return port::recoverLeaf(limits,c,reason,elapsed,c.remaining,phone::base,slots,
+        [&](U off,U& op){
+#ifdef TERMINA_BOOT
+            U pc=phone::base+off;
+            if(redirects.contains(pc+1)||redirects.contains(pc+3))return false;
+#endif
+            op=text[off/4];
+            return true;
+        },true);
+}
+
 // Use the same bounded interpreter as the phone. Only a missing branch
 // target is eligible. Normal native blocks never enter this path.
 inline U recoverCall(Context& c,std::span<const U> text,std::span<const U> slots,
-                     const std::unordered_map<U,U>& redirects){
+                     const std::unordered_map<U,U>& redirects,[[maybe_unused]] U originalPC=0){
     constexpr U base=phone::base;
-    if(!c.scheduled || !c.remaining || c.remaining>>63 || !c.ram || c.base!=base ||
+    if(!c.scheduled || c.remaining>>63 || !c.ram || c.base!=base ||
        c.fault_pc<base || (c.fault_pc&3) || c.fault_pc+4!=c.r[14] ||
        (c.fault_pc-base)/4>=text.size() || slots.size()!=text.size())return 0;
     const U site=(c.fault_pc-base)/4;
-    if(slots[site]==~0u || Wide(site)*4+4>c.size ||
-       std::memcmp(c.ram+4*site,&text[site],4))return 0;
+    if(slots[site]==~0u || site+1>=slots.size() || slots[site+1]==~0u)return 0;
 #ifdef TERMINA_BOOT
-    U target=c.missing_target,reg=text[site]&15;
-    if(!(target&1) || target<base || target>=0x1000000 ||
-       (text[site]&0x0ffffff0)!=0x012fff30 || reg>=14 || c.r[reg]!=target)return 0;
+    U target=c.missing_target;
+    if(!(target&1) || target<base || target>=0x61cfb4 || target==port::wideReader ||
+       !c.remaining || !port::thumbCaller(c,text,slots,originalPC,target))return 0;
     std::array<const U*,4096> pages{};
     std::array<U,2048> occupied{};
     pages[target>>12]=occupied.data();
@@ -32,7 +56,7 @@ inline U recoverCall(Context& c,std::span<const U> text,std::span<const U> slots
         U addr=target+2*i;
         if((addr>>12)!=(target>>12))break;
         auto pos=addr-1-base;
-        if(redirects.contains(addr) || pos/4>=text.size() || Wide(pos)+2>c.size ||
+        if(addr>=0x61cfb4 || redirects.contains(addr) || pos/4>=text.size() || Wide(pos)+2>c.size ||
            std::memcmp(c.ram+pos,reinterpret_cast<const unsigned char*>(text.data())+pos,2))
             occupied[(addr>>1)&2047]=1;
     }
@@ -42,6 +66,7 @@ inline U recoverCall(Context& c,std::span<const U> text,std::span<const U> slots
     c.thumb_pages=original;
     return count;
 #else
+    if(!c.remaining)return 0;
     return port::armLeaf(c,text,slots,base,c.remaining);
 #endif
 }

@@ -5,6 +5,8 @@
 #include "../port/emergency.hpp"
 #include "../port/emergency_leaf.hpp"
 #include "../port/thumb_recovery.hpp"
+#include "../port/formatter.hpp"
+#include <unordered_map>
 #include <cstdio>
 #endif
 #include <stdexcept>
@@ -21,9 +23,25 @@ struct Executable {
     std::span<const U> original{};
     port::Emergency* rescue{};
     mutable Wide elapsed{};
-    void enableEmergency(port::Emergency& state,std::span<const U> text){
+    std::unordered_map<U,U> thumbCalls;
+    void indexThumb(U raw,U translated){
+        if(!(raw&1) || raw<base || raw>=0x61cfb4)return;
+        U off=raw-1-base;
+        if(off/4>=original.size())return;
+        U op=original[off/4]>>((off&2)*8);
+        if((op&0xff87)==0x4780)thumbCalls.emplace(translated,raw);
+    }
+    U rawCaller(U pc)const{
+        auto it=thumbCalls.find(pc);
+        return it==thumbCalls.end()?0:it->second;
+    }
+    void bindOriginal(std::span<const U> text){
         if(text.empty() || text.size()>offsets.size())throw std::invalid_argument("bad recovery extent");
         original=text;
+        thumbCalls.clear();
+    }
+    void enableEmergency(port::Emergency& state,std::span<const U> text){
+        bindOriginal(text);
         rescue=&state;
     }
 #endif
@@ -53,31 +71,23 @@ struct Executable {
 #endif
             const Status status=phone_enter(c,offsets.data(),static_cast<const U*>(memory),U(offsets.size()),pc);
 #ifdef TERMINA_BOOT
-            const U target=status==bad_target?c->missing_target:c->fault_pc;
+            const U target=(status==bad_target||status==branch_request)?c->missing_target:c->fault_pc;
             const U site=c->fault_pc,lr=c->r[14];
             auto log=[&](U kind,U n,Status result){
                 if(rescue)rescue->log.record(kind,target,site,lr,n,result,original,base);
                 return result;
             };
-            // Rev 1 wide formatter. Older prepared dispatch tables omitted
-            // the indirect Thumb read16 callback produced by 10040c..100412.
-            // Limit the repair to this particular body and its ABI.
-            if(status==bad_target && c->missing_target==0x1003f9 && c->scheduled &&
-               c->remaining<=before && c->r[14]>=0x622e98 &&
-               c->r[14]<0x623300 && c->r[0]==c->r[4]){
-                U st=c->r[0],callback=0,cursor=0,ch=0;
-                if(st>0xffffffebu || !transfer(*c,st+12,callback,4,true) || callback!=0x1003f9 ||
-                   !transfer(*c,st+16,cursor,4,true) || !transfer(*c,cursor,ch,2,true))return log(port::FallbackLog::Formatter,0,status);
-                U next=cursor+2;
-                if(!transfer(*c,st+16,next,4,false))return log(port::FallbackLog::Formatter,0,bad_memory);
-                log(port::FallbackLog::Formatter,5,ok);
-                if(rescue)rescue->slots.fetch_add(5,std::memory_order_relaxed);
-                c->r[1]=cursor;c->r[2]=next;c->r[0]=ch;
-                c->flags=(next&0x80000000u)|(!next?0x40000000u:0)|
-                    (next<cursor?0x20000000u:0)|((~cursor&next&0x80000000u)>>3);
-                elapsed+=before-c->remaining+5;c->remaining=c->remaining>5?c->remaining-5:0;
-                pc=c->r[14];c->missing_target=0;
-                if(!c->remaining){c->fault_pc=pc;return timeslice;}
+            // A statically bound native callback for the older Rev 1
+            // translation tables. This never enters the interpreter.
+            if(status==branch_request && c->missing_target==port::wideReader){
+                if(c->remaining>before ||
+                   !port::thumbCaller(*c,original,offsets,rawCaller(site),port::wideReader) ||
+                   !port::nativeWideRead(*c,original))
+                    return log(port::FallbackLog::Formatter,0,bad_target);
+                elapsed+=before-c->remaining+5;
+                c->remaining=c->remaining>5?c->remaining-5:0;
+                pc=c->fault_pc;
+                if(!c->remaining)return timeslice;
                 continue;
             }
             if(!rescue || c->remaining>before)return status;
@@ -85,11 +95,13 @@ struct Executable {
             if((status!=unsupported && status!=bad_target) || !c->scheduled ||
                !c->remaining || c->remaining>>63)return status;
             if(status==bad_target && (c->missing_target&1)){
-                if(++leafCalls>128)return log(port::FallbackLog::Thumb,0,limit);
+                if(++leafCalls>port::RecoveryLimits::maxCalls || !rescue->allowCall(elapsed) ||
+                   !port::thumbCaller(*c,original,offsets,rawCaller(site),target))
+                    return log(port::FallbackLog::Thumb,0,bad_target);
                 U n=port::thumbLeaf(*c,original,offsets,base);
                 log(port::FallbackLog::Thumb,n,n?ok:status);
                 if(!n)return status;
-                rescue->recent[rescue->recoveries%4]=elapsed;++rescue->recoveries;rescue->slots.fetch_add(n,std::memory_order_relaxed);
+                rescue->recordCall(elapsed,n);
                 elapsed+=n;c->remaining-=n;pc=c->fault_pc;
                 if(!c->remaining)return timeslice;
                 continue;

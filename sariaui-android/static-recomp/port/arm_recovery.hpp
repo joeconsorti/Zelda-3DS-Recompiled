@@ -8,11 +8,12 @@ namespace saria::port {
 // ARM leaf are eligible. Discard speculative registers on any mismatch.
 inline U armLeaf(Context& c,std::span<const U> image,std::span<const U> entries,U base,Wide budget){
     const U target=c.missing_target,lr=c.r[14],site=c.fault_pc;
-    if(!c.ram || c.base!=base || (target|lr|site)&3 || target<base || site<base ||
+    if(!budget || !c.ram || c.base!=base || (target|lr|site)&3 || target<base || site<base ||
        Wide(site)+4!=lr || (lr-base)/4>=entries.size() || entries[(lr-base)/4]==~0u ||
        entries[(site-base)/4]==~0u || (site-base)/4>=image.size())return 0;
     const U call=image[(site-base)/4];
-    if((call>>28)==15)return 0;
+    if((call>>28)==15 || Wide(site-base)+4>c.size ||
+       std::memcmp(c.ram+(site-base),&call,4))return 0;
     if((call&0x0f000000)==0x0b000000){
         const U offset=((call&0xffffff)<<2);
         if(site+8+(offset^0x2000000)-0x2000000!=target)return 0;

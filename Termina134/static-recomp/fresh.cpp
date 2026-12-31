@@ -1275,6 +1275,10 @@ int main(){
     static_assert(offsetof(Context,thumb_pages)==360);
     std::array<const U*,4096> pages{};
     std::map<U,std::array<U,2048>> slots;
+    // Original text ends at the first synthetic thunk (US executable).
+    constexpr U originalWords=(0x61cfb4-phone::base)/4;
+    if(data.size()<originalWords || t.size()<=originalWords)return 3;
+    game.enableEmergency(boot.emergency,{data.data(),originalWords});
     for(U a,b;targets>>a>>b;){
         if(!(a&1) || a>=0x1000000 || (b&3) || b<0x61cfb4 || (b-phone::base)/4>=t.size())return 3;
         auto& page=slots[a>>12];
@@ -1283,13 +1287,12 @@ int main(){
         const U offset=t[(b-phone::base)/4];
         if(offset==~0u)continue;
         entry=offset+1;pages[a>>12]=page.data();
+#ifndef _WIN32
+        game.indexThumb(a,b);
+#endif
     }
     if(!targets.eof() || slots.empty())return 3;
     c.thumb_pages=pages.data();
-    // Original text ends at the first synthetic thunk (US executable).
-    constexpr U originalWords=(0x61cfb4-phone::base)/4;
-    if(data.size()<originalWords || t.size()<=originalWords)return 3;
-    game.enableEmergency(boot.emergency,{data.data(),originalWords});
     if(!boot.live && getenv("MM_CHECK_FORMAT")){
         // The Clock Town transition calls this ARM literal veneer for %s.
         // Exercise the real Thumb formatter and its bounded string writer.

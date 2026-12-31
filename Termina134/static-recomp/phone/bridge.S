@@ -237,8 +237,19 @@ phone_enter:
     b .Lresume
 #if defined(TERMINA_BOOT) && defined(SARIA_GAME_RECOMP)
 .Lthumb:
-    thumb_offset .Lbad
+    thumb_offset .Lunbound_thumb
     b .Lresume
+.Lunbound_thumb:
+    // Rev 1 UTF-16 reader is an explicit native binding. All other misses
+    // retain bad_target for the bounded emergency handler.
+    mov w15,#0x3f9
+    movk w15,#0x10,lsl #16
+    cmp w16,w15
+    b.ne .Lbad
+    str w16,[x19,#260]
+    str w17,[x19,#104]
+    mov w0,#7 // branch_request
+    b .Lout
 #endif
 .Lresolve:
 #if defined(TERMINA_BOOT) && defined(SARIA_GAME_RECOMP)

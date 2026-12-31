@@ -4,6 +4,10 @@
 #include <array>
 #include <cstddef>
 #include <span>
+#ifdef _WIN32
+#include "win_gap.hpp"
+namespace saria::port {
+#else
 #include <sys/mman.h>
 #include <unistd.h>
 
@@ -147,6 +151,8 @@ struct EmergencyLeaf {
     }
 };
 
+#endif
+
 // The entire hole must be immutable, supported and followed by an AOT entry.
 // Nothing executes until every slot has passed validation.
 template<class State,class Read>
@@ -158,7 +164,7 @@ U recoverLeaf(State& state,Context& c,Status reason,Wide elapsed,Wide budget,U b
     U first=(pc-base)/4;
     if(first>=entries.size() || entries[first]!=~0u)return 0;
     auto& oldest=state.recent[state.recoveries%std::size(state.recent)];
-    if(state.recoveries>=std::size(state.recent) && elapsed-oldest<1000000)return 0;
+    if(state.recoveries>=std::size(state.recent) && elapsed-oldest<State::window)return 0;
     EmergencyLeaf leaf;
     if(!leaf.start())return 0;
     U n=0;

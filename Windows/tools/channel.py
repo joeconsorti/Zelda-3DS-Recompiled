@@ -8,7 +8,7 @@ import subprocess
 import zipfile
 
 ROOT=Path(__file__).resolve().parents[1]
-RELEASE="Alpha 0.1.2"
+RELEASE="Alpha 0.1.3"
 SIGNER="f2e1c8e3f5d838326a7d0655f49a47ca9c741b36679c83316bb2426d7e2674e1"
 TITLES={
     'OOT3D': ('O','sariaui-android','org.saria.port','Ocarina-of-Time-3D-Recompiled','oot'),

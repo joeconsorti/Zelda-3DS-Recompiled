@@ -18,6 +18,8 @@ inline U thumbLeaf(Context& c,std::span<const U> image,std::span<const U> offset
         if((pc>>12)!=(target>>12)||(pc-base)/4>=image.size()||
            c.thumb_pages[pc>>12][(pc>>1)&2047])return 0;
         U op=(image[(pc-base)/4]>>((pc&2)*8))&65535;
+        U raw{};
+        if(!transfer(t,pc,raw,2,true) || raw!=op)return 0;
         U d=op&7,a=(op>>3)&7,b=(op>>6)&7;
         if(op==0x4770){
             c=t;c.fault_pc=lr;c.missing_target=0;return n;

@@ -100,6 +100,22 @@ extern "C" __declspec(dllexport) int probe(const char* image,size_t bytes,const 
         !std::memcmp(ram.at(out,5),msg,5);
     std::printf("Thumb formatting test %s (pc %08x)\n", formatted?"passed":"failed",c.fault_pc);
     pass=pass && formatted;
+    // The narrow string probe never touches the indirect UTF-16 reader.
+    // Exercise a decimal conversion via the wide wrapper too. Keep test
+    // recoveries out of the player's diagnostic report.
+    program.diagnostics=nullptr;
+    c=format.initialize(image,bytes);
+    constexpr char16_t pattern[]=u"%d", expected[]=u"12345";
+    std::memcpy(ram.at(source,sizeof pattern),pattern,sizeof pattern);
+    ram.put(args,out);ram.put(args+4,out+64);ram.put(args+8,12345);
+    c.r[0]=source;c.r[1]=args;c.r[2]=args+8;c.r[3]=0x100429;
+    c.r[13]=0xffffc98;c.r[14]=0xcafebabe;c.remaining=10000;
+    status=program.run(c,0x100403,0xcafebabe);
+    constexpr U produced=sizeof(expected)-sizeof(char16_t);
+    bool wide=status==ok && !c.missing_target && c.r[13]==0xffffc98 &&
+        ram.get(args)==out+produced && !std::memcmp(ram.at(out,produced),expected,produced);
+    std::printf("Wide decimal formatting test %s (pc %08x)\n",wide?"passed":"failed",c.fault_pc);
+    pass=pass && wide;
 #else
     bool pass=boot.first==port::StartRegions && boot.firstPC==0x41652c && boot.count>=4 &&
         status==timeslice && c.svc==port::AppStart && c.fault_pc==0x416194 && c.remaining;

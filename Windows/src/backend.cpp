@@ -225,6 +225,17 @@ Program::Program(std::span<const U> text, const phone::Module& android,
                  const std::unordered_map<U,U>& redirects):source(text),thumb(redirects) {
     if(text.empty() || text.size()!=plan.size() || android.offsets.size()!=text.size())
         throw std::runtime_error("Incorrect compiler input");
+#ifdef TERMINA_BOOT
+    // Appended translation slots have no corresponding instructions in RAM.
+    // Index only calls whose fall-through has a matching translation too.
+    for(auto [at,pc]:thumb){
+        if(!(at&1) || at<=base || at>=0x61cfb4 || pc<0x61cfb4 || (pc&3) ||
+           (pc-base)/4>=text.size() || (text[(pc-base)/4]&0xfffffff0)!=0xe12fff30)continue;
+        auto next=thumb.find(at+2);
+        if(next!=thumb.end() && next->second==pc+4 && !thumbCalls.emplace(pc,at).second)
+            throw std::runtime_error("Ambiguous Thumb call mapping");
+    }
+#endif
     Emitter emitter;
     emitter.bytes.reserve(text.size()*72);
     emitter.header();
@@ -236,8 +247,15 @@ Program::Program(std::span<const U> text, const phone::Module& android,
     }
     emitter.slot(base+4*U(text.size()),{},false,text);
     for(auto [at,index]:emitter.links) {
-        U destination=offsets.at(index);
-        emitter.patch(at,destination==~0u ? emitter.invalid : destination);
+        U destination=index<offsets.size()?offsets[index]:~0u;
+        if(destination==~0u){
+            // Preserve both the call site and the destination. Jumping
+            // straight to invalid would report the caller as the hole.
+            destination=emitter.pos();
+            emitter.imm(base+4*index);
+            emitter.jump(emitter.dynamic);
+        }
+        emitter.patch(at,destination);
     }
     length=emitter.bytes.size();
     auto p=static_cast<unsigned char*>(VirtualAlloc(nullptr,length,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE));
@@ -258,16 +276,12 @@ Status Program::run(Context& c,U pc,U stop) const {
     struct Accounting {
         Context& c;
         Wide initial;
-        ~Accounting(){ c.dispatched=initial-c.remaining; }
-    } accounting{c,c.remaining};
+        Wide& elapsed;
+        ~Accounting(){c.dispatched=initial-c.remaining;elapsed+=c.dispatched;}
+    } accounting{c,c.remaining,elapsed};
     c.missing_target=0;
-#ifdef TERMINA_BOOT
-    // The host enters SDK callbacks with an explicit return sentinel. Keep
-    // their return status for the caller's stack checks, but do not report
-    // these expected exits as missing code or attempt runtime recovery.
-    const bool callback=c.r[14]==0xfffffff0;
-#endif
     bool branched=false;
+    U calls=0;
     for(;;){
         if(stop && pc==stop)return ok;
         if(pc&1) {
@@ -275,31 +289,60 @@ Status Program::run(Context& c,U pc,U stop) const {
             if(it!=thumb.end())pc=it->second;
         }
         U i=(pc-base)/4;
-        if((pc&3) || i>=offsets.size() || offsets[i]==~0u) {
-            c.missing_target=pc;
-#ifdef TERMINA_BOOT
-            if(callback && pc==0xfffffff0)return bad_target;
-#endif
-            if(branched){
-                U caller=c.fault_pc;
-                U count=recoverCall(c,source,offsets,thumb);
-                if(diagnostics)diagnostics->add(count?port::RenderJournal::Recovery:port::RenderJournal::Draw,
-                    count?"leaf resumed":"missing target",0,~0u,~0u,caller,pc,count,count?0:int(bad_target));
-                if(count){
-                    c.remaining-=count;
-                    pc=c.fault_pc;
-                    branched=false;
-                    continue;
-                }
+        Status reason=bad_target;
+        if(!(pc&3) && i<offsets.size() && offsets[i]!=~0u){
+            reason=enter(&c,memory+offsets[i]);
+            if(reason==limit && c.scheduled)return timeslice;
+            if(reason==branch_request){
+                branched=true;
+                pc=c.missing_target;
+                c.missing_target=0;
+                continue;
             }
-            return bad_target;
+            // Only an actual omitted slot qualifies, never a helper error.
+            if(reason!=unsupported || (c.fault_pc&3) ||
+               (c.fault_pc-base)/4>=offsets.size() ||
+               offsets[(c.fault_pc-base)/4]!=~0u)return reason;
+            pc=c.fault_pc;
+        }else{
+            // Expected return from a host-invoked callback.
+            if(pc==0xfffffff0u){c.missing_target=pc;return bad_target;}
         }
-        Status status=enter(&c,memory+offsets[i]);
-        if(status==limit && c.scheduled)return timeslice;
-        if(status!=branch_request)return status;
-        branched=true;
-        pc=c.missing_target;
-        c.missing_target=0;
+        const U caller=c.fault_pc;
+        U original=0;
+#ifdef TERMINA_BOOT
+        if(branched && (pc&1)){
+            if(auto it=thumbCalls.find(caller);it!=thumbCalls.end())original=it->second;
+            // Ordinary native binding, available even with recovery disabled.
+            if(pc==port::wideReader && c.remaining<=accounting.initial &&
+               port::thumbCaller(c,source,offsets,original,pc) && port::nativeWideRead(c,source)){
+                c.remaining=c.remaining>5?c.remaining-5:0;
+                pc=c.fault_pc;
+                if(!c.remaining && pc!=stop)return timeslice;
+                branched=false;
+                continue;
+            }
+        }
+#endif
+        if(reason==bad_target)c.missing_target=pc;
+        if(!enableRecovery || !c.scheduled || c.remaining>accounting.initial)return reason;
+        Wide now=elapsed+accounting.initial-c.remaining;
+        U count=recoverGap(limits,c,reason,now,source,offsets,thumb);
+        const bool gap=count!=0;
+        if(!count && reason==bad_target && branched &&
+           calls<port::RecoveryLimits::maxCalls && limits.allowCall(now)){
+            count=recoverCall(c,source,offsets,thumb,original);
+            if(count){limits.recordCall(now,count);++calls;}
+        }
+        if(diagnostics)diagnostics->add(count?port::RenderJournal::Recovery:port::RenderJournal::Draw,
+            count?(gap?"ARM gap resumed":"leaf resumed"):(reason==unsupported?"unhandled gap":"missing target"),
+            0,~0u,~0u,caller,pc,count,count?0:int(reason));
+        if(!count)return reason;
+        c.remaining-=count;
+        c.svc=0;
+        pc=c.fault_pc;
+        if(!c.remaining && pc!=stop)return timeslice;
+        branched=false;
     }
 }
 }

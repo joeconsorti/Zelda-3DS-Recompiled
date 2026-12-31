@@ -1,8 +1,8 @@
 # Zelda 3DS Recompiled: Ocarina of Time & Majora's Mask 3D
 
-**Alpha 0.1.2** gives each game its own Windows settings, restores mouse control after you close Settings, and improves the non-touch HUD and Ocarina of Time 3D dialogue speed on both platforms.
+**Alpha 0.1.3** fixes the Windows crash when the Bombers reveal their code in Majora’s Mask 3D. Both games also get stricter checks for the rare cases where compiled code is missing.
 
-[Watch the one-minute showcase](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/Zelda-3DS-Recompiled-Alpha-0.1.2.mp4) · [Screenshots](https://github.com/joeconsorti/Zelda-3DS-Recompiled#screenshots) · [Source and build instructions](https://github.com/joeconsorti/Zelda-3DS-Recompiled/blob/v0.1.2-alpha/BUILDING.md)
+[Watch the one-minute showcase](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/Zelda-3DS-Recompiled-Alpha-0.1.2.mp4) · [Screenshots](https://github.com/joeconsorti/Zelda-3DS-Recompiled#screenshots) · [Source and build instructions](https://github.com/joeconsorti/Zelda-3DS-Recompiled/blob/v0.1.3-alpha/BUILDING.md)
 
 ## Downloads
 
@@ -10,12 +10,12 @@
 
 | Game | Android 9+ arm64 | Windows x64 |
 | --- | --- | --- |
-| Ocarina of Time 3D | [Download APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/OOT3D-Alpha-0.1.2-Android-arm64.apk) | [Download ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/OOT3D-Alpha-0.1.2-Windows-x64.zip) |
-| Majora’s Mask 3D | [Download APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/MM3D-Alpha-0.1.2-Android-arm64.apk) | [Download ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/MM3D-Alpha-0.1.2-Windows-x64.zip) |
+| Ocarina of Time 3D | [Download APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.3-alpha/OOT3D-Alpha-0.1.3-Android-arm64.apk) | [Download ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.3-alpha/OOT3D-Alpha-0.1.3-Windows-x64.zip) |
+| Majora’s Mask 3D | [Download APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.3-alpha/MM3D-Alpha-0.1.3-Android-arm64.apk) | [Download ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.3-alpha/MM3D-Alpha-0.1.3-Windows-x64.zip) |
 
 ## Play
 
-Download the package for your game and platform below. Extract the entire Windows ZIP before running the EXE, or install the Android APK. Open the launcher and select your own compatible, unencrypted cartridge dump. Each title prepares its files locally on first launch. Back up existing saves before trying this alpha.
+Choose your game and platform from the downloads above. Extract the entire Windows ZIP before running the EXE, or install the Android APK. Open the launcher and select your own compatible, unencrypted cartridge dump. Each title prepares its files locally on first launch. Back up existing saves before trying this alpha.
 
 | Game | Android arm64 | Windows x64 |
 | --- | --- | --- |
@@ -24,10 +24,12 @@ Download the package for your game and platform below. Extract the entire Window
 
 ## What changed
 
-- On Windows, each game copies your old shared settings once. After that, changing one game’s settings or bindings leaves the other game alone.
-- On Windows, closing Settings returns the mouse to camera control during gameplay. In menus, you can still move the cursor outside the window.
-- The four item buttons are about 30% smaller when touch controls are hidden.
-- In Ocarina of Time 3D, 2× and Instant dialogue now respect page breaks and prompts. Choose a speed under **Settings → Play**.
+- **Majora’s Mask 3D** now handles the number reader used in the Bombers scene through a native function on both platforms. It works with emergency recovery switched off in tests.
+- **Both Windows ports** can recover the same small gaps in ARM code as the Android ports. Direct calls now preserve the address needed to resume execution.
+- **All four builds** limit how often the interpreter can step in. It can only handle short, verified calls and must return to compiled code. Invalid memory accesses, failed system services and unrecognized instructions still stop execution.
+- The [quality-of-life guide](https://github.com/joeconsorti/Zelda-3DS-Recompiled#quality-of-life-improvements) lists shared settings, game-specific options and platform controls.
+
+If you hit a stop, please include the game, location, platform and what you did just before it happened. Windows saves the diagnostic ZIP beside the EXE when possible. On Android, use **Save ZIP**. Review reports before sharing privately. Keep ROMs, saves and imported data out of public issues.
 
 ## Maps and controls
 
