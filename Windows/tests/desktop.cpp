@@ -72,8 +72,10 @@ int main(){
             assert(layout.scale>0);
             RECT r;
             assert(!IntersectRect(&r,&layout.art,&layout.pane));
-            for(auto a:layout.box){
-                assert(IntersectRect(&r,&a,&layout.pane)&&EqualRect(&r,&a));
+            for(int i=0;i<Menu::Count;i++){
+                auto a=layout.box[i];
+                auto region=i==Menu::Update?layout.art:layout.pane;
+                assert(IntersectRect(&r,&a,&region)&&EqualRect(&r,&a));
                 for(auto b:layout.box)assert(EqualRect(&a,&b)||!IntersectRect(&r,&a,&b));
             }
         }
@@ -103,6 +105,8 @@ int main(){
         SendMessageW(start,WM_LBUTTONUP,0,MAKELPARAM(25,22));assert(!app.play);
         app.key(VK_DOWN);assert(app.focus==Menu::Settings);
         app.key(VK_UP);assert(app.focus==Menu::Start);
+        app.key(VK_UP);assert(app.focus==Menu::Update);
+        app.key(VK_DOWN);assert(app.focus==Menu::Start);
         SendMessageW(start,BM_CLICK,0,0);assert(app.done&&app.play);
         DestroyWindow(win);
     }

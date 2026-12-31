@@ -26,7 +26,7 @@ def package(build, python_zip, output):
         region = 'US or European' if game == 'MM3D' else 'US'
         exe = game+'.exe'
         names = [exe, 'play.dll','localglsl.dll','probe.dll','converter.dll','LICENSE.txt','runtime/port.zip',
-                 'runtime/prepare.py','runtime/session_log.py',*['runtime/'+key for key in runtime]]
+                 'runtime/prepare.py','runtime/session_log.py','runtime/release_update.py',*['runtime/'+key for key in runtime]]
         if game == 'MM3D':
             names.append('runtime/plates.zip')
             with ZipFile(base/'runtime/plates.zip') as ui:

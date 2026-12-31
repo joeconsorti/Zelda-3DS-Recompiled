@@ -68,6 +68,7 @@ def panel(roots,keys):
     def source_order(order):
         label,intro,tabs=captions[orders.index(order)]
         return ('constexpr Option nativeOrder[]={'+','.join('k_'+key for key in order)+'};\n'
+                +'constexpr auto releaseVersion='+q(re.search(r'Alpha ([0-9.]+)',label)[1])+';\n'
                 +'constexpr auto buildLabel='+q(label)+';\nconstexpr auto playIntro='+q(intro)+';\n'
                 +'constexpr const wchar_t* sectionNames[]='+tabs.replace('{"','{L"').replace(',"',',L"')+';\n')
     return '#ifdef TERMINA_BOOT\n'+source_order(orders[0])+'#else\n'+source_order(orders[1])+'#endif\nconstexpr Control controls[]={\n'+'\n'.join(lines)+'\n};\n'

@@ -72,6 +72,7 @@ def stage(out, python, apks):
         original=next(line for line in report.splitlines() if line.startswith('BUILDS = '))
         (runtime/'session_log.py').write_text(report.replace(original,version))
         shutil.copyfile(ROOT/'src'/'prepare.py', runtime/'prepare.py')
+        shutil.copyfile(ROOT/'src'/'release_update.py', runtime/'release_update.py')
         shutil.copyfile(ROOT.parent/'sariaui-android'/'license.txt',dest/'LICENSE.txt')
 
 if __name__ == '__main__':

@@ -84,7 +84,7 @@ def modules(out, prefix):
             archive.write(file, file.name)
 
 
-def package(out, prefix, dest, store, alias, version_code=1000000170, version_name='Alpha 0.1.3'):
+def package(out, prefix, dest, store, alias, version_code=1000000171, version_name='Alpha 0.1.4'):
     tools = Path(os.environ['ANDROID_BUILD_TOOLS'])
     files = activity(out)
     modules(out, prefix)

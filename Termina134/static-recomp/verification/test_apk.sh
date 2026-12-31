@@ -19,14 +19,14 @@ out=$(mktemp -d "${TMPDIR:?}/apk.XXXXXXXX")
 tools=${ANDROID_BUILD_TOOLS:?}
 mkdir "$out"/{classes,dex,jni}
 javac=("${JAVAC:-javac}" -J-XX:-UsePerfData -J-XX:ActiveProcessorCount=2 -J-Xmx160m -source 11 -target 11 -Xlint:-options)
-"${javac[@]}" -h "$out/jni" -cp "$ANDROID_JAR" -d "$out/classes" port/android/*.java \
+"${javac[@]}" -h "$out/jni" -cp "$ANDROID_JAR" -d "$out/classes" port/android/*.java ../../tools/updates/*.java \
     "$shared/java/org/citra/citra_emu/overlay/SariaTouchArt.java"
 java -XX:-UsePerfData -XX:ActiveProcessorCount=2 -Xmx192m -Djava.io.tmpdir="$out" -cp "$tools/lib/d8.jar" \
     com.android.tools.r8.D8 --release --min-api 28 --lib "$ANDROID_JAR" --output "$out/dex" \
     $(find "$out/classes" -name '*.class')
 "$tools/aapt2" compile --dir port/android/res -o "$out/resources.zip"
 "$tools/aapt2" link -I "$ANDROID_JAR" --manifest port/android/AndroidManifest.xml --version-code "$version" \
-    --version-name "Alpha 0.1.3" -o "$out/base.apk" "$out/resources.zip"
+    --version-name "Alpha 0.1.4" -o "$out/base.apk" "$out/resources.zip"
 python3 -B - "$out" "$session" "$installer" "$shared" <<'PY'
 from pathlib import Path
 import re,sys,zipfile,subprocess

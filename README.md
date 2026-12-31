@@ -27,6 +27,12 @@ The Windows Majora’s Mask importer also recognizes a European release when its
 
 Windows stores settings and bindings separately in `%LOCALAPPDATA%\Recompiled\OOT3D\desktop.ini` and `%LOCALAPPDATA%\Recompiled\MM3D\desktop.ini`. Each game copies your old shared profile on first use. Later changes stay with that game.
 
+### Launcher updates
+
+The home screen checks [the latest published release](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/latest) in the background. **Recheck** runs it again. Offline play still works. The check sends no ROM, save, mod or diagnostic data to GitHub.
+
+When **Download** appears, select it to get the matching Windows ZIP or Android APK. The launcher verifies the file size and SHA-256 digest supplied by GitHub before saving it to Downloads. Android 9 asks for a save location. To install, close the game and extract the complete Windows ZIP into a fresh folder, or open the APK on Android. Keep your current Android installation and its app data in place.
+
 ## Quality-of-life improvements
 
 Open **Settings** before launch or during play. Use **Play** for movement and dialogue, **Controls** for bindings, **Camera** for looking and aiming, and **Challenge** for difficulty. Each game keeps its own preferences.

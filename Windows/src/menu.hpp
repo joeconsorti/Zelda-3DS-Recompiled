@@ -6,6 +6,7 @@
 #include <xinput.h>
 #include <windowsx.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <cmath>
 #include <chrono>
 #include <memory>
@@ -41,7 +42,7 @@ struct Menu {
     WORD lastPad=0xffff;
     HCURSOR cursor{};
     Grove grove;
-    enum {Start=0, Settings, Shuffle, Folder, Textures, Reports, Count};
+    enum {Start=0, Settings, Shuffle, Folder, Textures, Reports, Update, Count};
     static void surface(Graphics& g,RectF r,DWORD fill,DWORD line,float radius,float stroke,bool primary=false){
         float s=stroke*.5f;
         r.Inflate(-s,-s);

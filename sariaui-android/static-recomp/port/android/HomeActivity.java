@@ -2,6 +2,7 @@
 package org.saria.port;
 
 import android.app.Activity;
+import org.saria.updates.LauncherUpdate;
 import android.content.Intent;
 import android.content.res.*;
 import android.graphics.*;
@@ -13,6 +14,7 @@ import static org.saria.port.Grove.*;
 import static android.view.ViewGroup.LayoutParams.*;
 
 public final class HomeActivity extends SettingsActivity {
+    private LauncherUpdate updates;
     private Grove forest;
     private boolean opening;
     private static final int PICK_GAME=135;
@@ -32,6 +34,7 @@ public final class HomeActivity extends SettingsActivity {
     @Override void motionChanged(){forest.motion();}
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
+        updates=new LauncherUpdate(this,"OOT3D");
         if(state!=null){screen=state.getInt("screen");section=state.getInt("section");}
         options=new Options(this);
         GameInstall.start(this,null);
@@ -90,6 +93,7 @@ public final class HomeActivity extends SettingsActivity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(updates.result(request,result,data))return;
         if(request==SAVE_HISTORY && result==RESULT_OK && data!=null && data.getData()!=null){
             android.net.Uri dest=data.getData();
             new Thread(()->{
@@ -255,7 +259,11 @@ public final class HomeActivity extends SettingsActivity {
         scroll.setVerticalScrollBarEnabled(false);scroll.addView(menu);
         FrameLayout.LayoutParams lp=frame(width,WRAP_CONTENT,Gravity.LEFT|Gravity.TOP);
         lp.leftMargin=safe.left+Math.max(0,Math.round(available*(tall?.5f:.27f))-width/2);
-        int bottom=tall?Math.min(dp(74),Math.round(height*.074f)):0;
+        int pad=Math.min(dp(12),Math.min(height,available)/24);
+        int target=Math.min(dp(48),height/5);
+        int rightSpace=available-(lp.leftMargin-safe.left+width)-2*pad;
+        boolean below=tall || rightSpace<dp(148);
+        int bottom=below?Math.max(target+2*pad,Math.min(dp(74),Math.round(height*.074f))):0;
         int room=height-bottom;
         menu.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
                      View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
@@ -263,5 +271,16 @@ public final class HomeActivity extends SettingsActivity {
         lp.topMargin=safe.top+(tall?extra:extra/2);
         lp.bottomMargin=safe.bottom+bottom;
         root.addView(scroll,lp);
+        TextView update=action("",false,()->{});
+        update.setMaxLines(1);
+        update.setHorizontallyScrolling(false);
+        update.setLetterSpacing(0);
+        update.setAutoSizeTextTypeUniformWithConfiguration(5,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        int span=Math.max(1,Math.min(dp(194),below?available-2*pad:rightSpace));
+        FrameLayout.LayoutParams pos=frame(span,Math.max(1,target),Gravity.RIGHT|Gravity.BOTTOM);
+        pos.rightMargin=safe.right+pad;
+        pos.bottomMargin=safe.bottom+pad;
+        updates.attach(update);
+        root.addView(update,pos);
     }
 }

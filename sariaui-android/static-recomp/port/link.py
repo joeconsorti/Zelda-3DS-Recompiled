@@ -70,6 +70,7 @@ def activity(folder):
     classes.mkdir()
     run(folder, 'java', '-m', 'jdk.compiler/com.sun.tools.javac.Main', '-source', '11', '-target', '11',
         '-Xlint:-options', '-classpath', jar, '-d', classes, *sorted((PORT / 'android').glob('*.java')),
+        *sorted((PORT.parents[2] / 'tools/updates').glob('*.java')),
         ROOT / 'src/android/app/src/main/java/org/citra/citra_emu/overlay/SariaTouchArt.java')
     run(folder, tools / 'd8', '--release', '--min-api', '28', '--lib', jar, '--output', folder,
         *sorted(classes.rglob('*.class')))

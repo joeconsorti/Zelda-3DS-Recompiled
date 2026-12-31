@@ -47,8 +47,8 @@ BEGIN
     DEFPUSHBUTTON "Play", 1, 181, 81, 70, 20
 END
 1 VERSIONINFO
-FILEVERSION 0,1,3,0
-PRODUCTVERSION 0,1,3,0
+FILEVERSION 0,1,4,0
+PRODUCTVERSION 0,1,4,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0x2L
 FILEOS 0x40004L
@@ -59,9 +59,9 @@ BEGIN
     BLOCK "040904b0"
     BEGIN
       VALUE "FileDescription", "$game Recompiled"
-      VALUE "FileVersion", "Alpha 0.1.3"
+      VALUE "FileVersion", "Alpha 0.1.4"
       VALUE "ProductName", "Zelda 3DS Recompiled"
-      VALUE "ProductVersion", "Alpha 0.1.3"
+      VALUE "ProductVersion", "Alpha 0.1.4"
       VALUE "OriginalFilename", "$game.exe"
     END
   END
@@ -74,5 +74,5 @@ RC
   x86_64-w64-mingw32-windres --preprocessor="cpp" "$out/game.rc" -O coff -o "$out/pointer.o"
   if [[ $game == MM3D ]]; then flags+=(-DTERMINA_BOOT); fi
   mkdir -p "$out/$game"
-  "${CXX:-x86_64-w64-mingw32-g++-posix}" -I"$out" -std=c++20 -O2 -municode -mwindows -Wl,--stack,16777216 -s -static "${flags[@]}" "$here/src/windows.cpp" "$out/pointer.o" -lgdiplus -lgdi32 -lole32 -lxinput9_1_0 -lshell32 -lcomdlg32 -o "$out/$game/$game.exe"
+  "${CXX:-x86_64-w64-mingw32-g++-posix}" -I"$out" -std=c++20 -O2 -municode -mwindows -Wl,--stack,16777216 -s -static "${flags[@]}" "$here/src/windows.cpp" "$out/pointer.o" -lgdiplus -lgdi32 -lole32 -lxinput9_1_0 -lshell32 -luuid -lcomdlg32 -o "$out/$game/$game.exe"
 done

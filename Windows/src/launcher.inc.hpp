@@ -49,7 +49,9 @@ static INT_PTR CALLBACK seedProc(HWND d,UINT msg,WPARAM w,LPARAM user){
     }
     return FALSE;
 }
+#include "update.inc.hpp"
 const wchar_t* caption(int id)const{
+    if(id==Update)return update.label.c_str();
     const wchar_t* labels[]={installed?L"Start game":L"Choose game file",L"Settings",L"Randomizer",
                              L"Open save folder",L"Textures & mods",L"Save report"};
     return labels[id];
@@ -87,6 +89,10 @@ static Layout layout(int width,int height,int dpi,bool ready){
     l.box[Shuffle]={x+l.px(164),y+l.px(68),right,y+l.px(120)};
     for(int i=0;i<3;++i)
         l.box[Folder+i]={x+l.px(i*110),y+l.px(150),x+l.px(i*110+98),y+l.px(230)};
+    // The artwork occupies the upper panel in portrait and the right panel
+    // in landscape. Stay inside it even at the minimum client size.
+    int margin=l.px(12),end=l.art.right-margin,base=l.art.bottom-margin;
+    l.box[Update]={std::max<int>(l.art.left+margin,end-l.px(218)),base-l.px(38),end,base};
     return l;
 }
 Layout view;
@@ -267,7 +273,10 @@ void drawButton(const DRAWITEMSTRUCT& item){
         auto& f=Face::get(204);
         const wchar_t* labels[]={caption(Start),L"Settings",L"Randomizer",L"Saves",L"Mods",L"Report"};
         const float delta=down?s:0.f;
-        if(small){
+        if(id==Update){
+            f.draw(g,caption(id),RectF(7*s,delta,width-14*s,float(height)),14*s,
+                   update.next.empty()?ivory:gold);
+        }else if(small){
             symbol(g,id,width*.5f,27*s+delta,s,gold);
             f.draw(g,labels[id],RectF(2*s,44*s+delta,width-4*s,24*s),14*s,tint);
         }else{
@@ -313,6 +322,8 @@ void choose(int id){
             if(GetOpenFileNameW(&file))play=done=true;
             else if(CommDlgExtendedError())MessageBoxW(w,L"Unable to open the file picker.",L"Choose game file",MB_ICONERROR);
         }
+    }else if(id==Update){
+        update.click(buttons[Update]);
     }else if(id==Shuffle){
         if(!installed)MessageBoxW(w,L"Finish importing your game first.",L"Randomizer",MB_OK);
         else if(DialogBoxParamW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(601),w,seedProc,
@@ -341,8 +352,8 @@ bool key(int k,bool repeat=false){
     switch(k){
     case VK_F2:if(!repeat)choose(Settings);break;
     case VK_ESCAPE:done=true;break;
-    case VK_UP:navigate(focus>=Folder?Shuffle:focus==Start?Reports:focus-1);break;
-    case VK_DOWN:navigate(focus>=Folder?Start:focus+1);break;
+    case VK_UP:navigate(focus==Update?Reports:focus>=Folder?Shuffle:focus==Start?Update:focus-1);break;
+    case VK_DOWN:navigate(focus==Update?Start:focus>=Folder?Update:focus+1);break;
     case VK_TAB:navigate(focus+((GetKeyState(VK_SHIFT)&0x8000)?-1:1));break;
     case VK_LEFT:navigate(focus-1);break;
     case VK_RIGHT:navigate(focus+1);break;
@@ -403,6 +414,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM k,LPARAM v){
         }
         break;}
     case WM_TIMER:
+        if(k==1)p->update.poll(p->buttons[Update]);
         if(k==1&&!p->modal&&!p->dragging&&!IsIconic(h)&&GetForegroundWindow()==h){
             p->pad();
             if(p->prefs[k_motion])InvalidateRect(h,&p->view.art,FALSE);
@@ -436,6 +448,7 @@ bool run(HWND owner,bool ready){
     int b=std::min(high(work)*9/10,std::max(MulDiv(530,windowDpi(h),96),a*3/5));
     SetWindowPos(h,nullptr,work.left+(wide(work)-a)/2,work.top+(high(work)-b)/2,a,b,SWP_NOZORDER);
     SetTimer(h,1,33,nullptr);ShowWindow(h,SW_SHOW);UpdateWindow(h);
+    update.click(buttons[Update]);
     MSG m{};
     while(!done&&GetMessageW(&m,nullptr,0,0)>0){
         if(m.hwnd==h||IsChild(h,m.hwnd)){
