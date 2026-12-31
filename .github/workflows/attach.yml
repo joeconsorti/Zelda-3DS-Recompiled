@@ -1,0 +1,30 @@
+name: Attach verified Alpha 0.1.2 downloads
+on:
+  push:
+    branches: [stage-alpha-0.1.2-505635789]
+permissions:
+  contents: write
+jobs:
+  attach:
+    if: github.repository == 'joeconsorti/Zelda-3DS-Recompiled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify the four packages and showcase against the audited manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD -- SHA256SUMS MM3D-Alpha-0.1.2-Android-arm64.apk OOT3D-Alpha-0.1.2-Android-arm64.apk MM3D-Alpha-0.1.2-Windows-x64.zip OOT3D-Alpha-0.1.2-Windows-x64.zip Zelda-3DS-Recompiled-Alpha-0.1.2.mp4
+          echo 'ab603ea61d47b8ba55e9e85603bee14b1fb77870b8e09556eaaed43d61e10c76  SHA256SUMS' | sha256sum --check
+          sha256sum --check SHA256SUMS
+      - name: Attach packages to the existing draft only
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          draft=$(gh api "repos/$GITHUB_REPOSITORY/releases/505635789" --jq '[.tag_name, .draft, (.assets | length)] | @tsv')
+          [[ "$draft" == $'v0.1.2-alpha\ttrue\t0' ]]
+          gh release upload v0.1.2-alpha --repo "$GITHUB_REPOSITORY" SHA256SUMS MM3D-Alpha-0.1.2-Android-arm64.apk OOT3D-Alpha-0.1.2-Android-arm64.apk MM3D-Alpha-0.1.2-Windows-x64.zip OOT3D-Alpha-0.1.2-Windows-x64.zip Zelda-3DS-Recompiled-Alpha-0.1.2.mp4
