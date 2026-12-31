@@ -13,7 +13,7 @@ namespace saria::port {
 namespace Blades=OOT3D::GrassBlades;
 // Rev 1 base mips. Map the prepared FNV keys to Saria's authored rules.
 // The original native hash uses a different FNV seed. No runtime decoding.
-struct Meadow {
+struct Meadow : Blades::PortTopology {
     struct Source {
         const char* key;
         U rule,ground;
@@ -82,28 +82,7 @@ struct Meadow {
     }
     using Root=Blades::Instance;
     struct Batch {float push[32]{}; U first,count,distant,cards;};
-    // Reuse one block of indices across the entire meadow. Packing many
-    // roots in one indexed draw keeps lanes busy even for four-vertex cards.
-    static constexpr U blockRoots=1024, ribbonIndices=std::size(Blades::Topology);
-    static constexpr U cardStart=blockRoots*ribbonIndices;
-    // Corners 10/11/14 select the fully flattened silhouette. Once
-    // coplanar, the wider ribbon completely contains the narrower one.
-    static constexpr uint16_t distantCorners[]={10,11,14};
-    static constexpr U distantStart=cardStart+blockRoots*6;
-    static constexpr U indexBytes=(distantStart+blockRoots*3)*sizeof(uint16_t);
-    static_assert(sizeof(Root)==32 && blockRoots*16<=65536);
-    static void writeIndices(unsigned char* dst){
-        auto* out=reinterpret_cast<uint16_t*>(dst);
-        auto repeat=[&](const unsigned short* corners,U count){
-            for(U i=0;i<blockRoots;++i)
-                // Crossed ribbons meet at the same animated tip.
-                // Use one vertex for it on both faces.
-                for(U j=0;j<count;++j)*out++=uint16_t(16*i+(corners[j]==9?4:corners[j]));
-        };
-        repeat(Blades::Topology,ribbonIndices);
-        repeat(Blades::Topology,6);
-        repeat(distantCorners,3);
-    }
+    static_assert(sizeof(Root)==32);
     struct Patch {
         std::weak_ptr<const Geometry> owner;
         Blades::PlacementCache cache;

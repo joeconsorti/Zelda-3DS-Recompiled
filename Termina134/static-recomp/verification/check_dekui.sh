@@ -8,7 +8,7 @@ out=$(mktemp -d "${TMPDIR:-/tmp}/dek-check.XXXXXXXX")
 trap 'rm -rf -- "$out"' EXIT
 python3 -B verification/dek_profile.py --check
 echo 'Generated C++ and Java settings match DekUI'
-"${HOST_CXX:-g++}" -std=c++20 -DTERMINA_SESSION verification/single_screen.cpp -o "$out/single_screen"
+"${HOST_CXX:-g++}" -std=c++20 -DTERMINA_SESSION -I"${SARIA_SOURCE:-../../sariaui-android/src}" verification/single_screen.cpp -o "$out/single_screen"
 "$out/single_screen"
 mkdir "$out/saves"
 "${HOST_CXX:-g++}" -std=c++20 -Ivendor/dekui verification/dek_saves.cpp port/saves.cpp -o "$out/dek_saves"

@@ -71,7 +71,7 @@ Open **Settings** before launch or during play. Use **Play** for movement and di
 
 ### Grass, texture packs and randomizers
 
-- Open **Picture → 3D grass → Grass style** to choose **BOTW Style** (the default) or **Detailed**. Detailed adds folded blades, curled tips and fine shading near the camera. Both styles use the same density, range and wind settings.
+- Open **Picture → 3D grass → Grass style** to choose **BOTW Style** (the default) or **Detailed**. Detailed pairs long, smoothly arched leaves with shorter blades. Some tips curl back toward the soil. Both styles use the same terrain, density, distance, and wind settings.
 - Convert existing **Citra / Azahar** textures and compatible **LayeredFS** data mods with the [desktop converter](tools/mods/README.md#convert-existing-3ds-packs). Install the resulting packs through **Mods** on Windows or **Textures & mods** on Android. See the [pack guide](tools/mods/README.md) for supported formats, priorities and instructions for creating your own packs.
 - Choose **Randomizer** before starting a file to [shuffle optional chest rewards](tools/mods/randomizers/README.md). Each seed has separate slots. Use **Start game** for normal saves. Progression and quest rewards stay in place.
 

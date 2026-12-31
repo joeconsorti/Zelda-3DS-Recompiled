@@ -1632,7 +1632,7 @@ bool Device::render(const Frame& frame,bool generated){
         auto group=[&](U first,U count,U index,U stride){
             while(count){
                 U n=std::min(count,Meadow::blockRoots);
-                vkCmdDrawIndexed(cmd,n*stride,1,index,int32_t(first*16),0);
+                vkCmdDrawIndexed(cmd,n*stride,1,index,int32_t(first*Meadow::vertexStride),0);
                 count-=n;first+=n;
             }
         };
@@ -1644,7 +1644,9 @@ bool Device::render(const Frame& frame,bool generated){
             batch.push[27]=features&Ambient?picture.ao:0.f;
             vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,
                                0,sizeof(batch.push),batch.push);
-            group(batch.first,batch.count,0,Meadow::ribbonIndices);
+            if(batch.push[24]>0)
+                group(batch.first,batch.count,Meadow::detailedStart,Meadow::detailedIndices);
+            else group(batch.first,batch.count,0,Meadow::ribbonIndices);
             const U first=batch.first+batch.count;
             group(first,batch.distant,Meadow::distantStart,3);
         }

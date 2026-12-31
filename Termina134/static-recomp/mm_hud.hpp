@@ -174,6 +174,12 @@ struct MmHud {
 #ifndef __ANDROID__
     U debugPass{};
 #endif
+    // The empty-slot animation raises a MessageWindow before requesting
+    // the host keyboard. The same window stays queued for a few frames
+    // after the applet returns, even though the controller has moved on.
+    bool openingName{};
+    U nameWindow{};
+    std::int64_t lastNameTick{-2};
     Frame::Page activePage=Frame::None;
     void pass(Memory& ram,Frame& frame,U manager,U screen){
         if(screen>5)return;
@@ -189,6 +195,15 @@ struct MmHud {
                 // The notebook is owned by a nested controller rather than the page registry.
                 // Capture it at the matched 0x5b416c routine and validate its layout on each pass.
                 ++menuTicks;
+                openingName=false;
+                if(lastNameTick+1<menuTicks)nameWindow=0;
+                // Match the US 1.1 controller used by ClassicStore::copyCompleted.
+                if(owner && m.Read(owner)==0x63a570u){
+                    const U slot=m.Read(owner+0x5c8).value_or(~0u);
+                    const U used=m.Read(owner+0x5d8).value_or(~0u);
+                    openingName=slot<3 && !(used & (0xffu<<(8*slot))) &&
+                        ((m.Read(owner+0x5d0).value_or(0)>>16)&255)==1;
+                }else nameWindow=0;
             }
             if(page(12))inventory.CaptureGear(m,owner);
             else inventory.Capture(m,(page(16)||page(24))?owner:0);
@@ -332,6 +347,14 @@ struct MmHud {
     }
     void begin(Memory& ram,U layout,U stack,Frame& frame){
         UiMemory m{{ram}};
+        // Match the actual queued layout. The global message pointer can
+        // already be null here. Save successes and errors use PopupWindow.
+        if(layout && (openingName || nameWindow==layout) &&
+           MM3D::NativeInventory::LayoutNamed(m,layout,"MessageWindow")){
+            nameWindow=layout;
+            lastNameTick=menuTicks;
+            frame.namePrompt=true;
+        }
         if(layout && m.Read(0x6b3724)==layout){
             auto& edits=message.indicator_draws.emplace_back();
             message.advance.Render(m,edits,layout,menuTicks*1000000/30);

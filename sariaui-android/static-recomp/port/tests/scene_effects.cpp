@@ -111,13 +111,23 @@ int main(){
     Meadow::writeIndices(reinterpret_cast<unsigned char*>(indices.data()));
     for(U i=0;i<Meadow::blockRoots;i++){
         const U near=i*Meadow::ribbonIndices;
-        assert(indices[near+8]==indices[near+17] && indices[near+8]==i*16+4);
+        assert(indices[near+8]==indices[near+17] && indices[near+8]==i*Meadow::vertexStride+4);
         for(U j=0;j<Meadow::ribbonIndices;j++){
             auto corner=Blades::Topology[j];
-            assert(indices[near+j]==i*16+(corner==9?4:corner));
+            assert(indices[near+j]==i*Meadow::vertexStride+(corner==9?4:corner));
         }
-        for(U j=0;j<6;j++)assert(indices[Meadow::cardStart+i*6+j]==i*16+Blades::Topology[j]);
-        for(U j=0;j<3;j++)assert(indices[Meadow::distantStart+i*3+j]==i*16+Meadow::distantCorners[j]);
+        for(U j=0;j<6;j++)assert(indices[Meadow::cardStart+i*6+j]==i*Meadow::vertexStride+Blades::Topology[j]);
+        for(U j=0;j<3;j++)assert(indices[Meadow::distantStart+i*3+j]==i*Meadow::vertexStride+Meadow::distantCorners[j]);
+        const U start=Meadow::detailedStart+i*Meadow::detailedIndices;
+        for(U j=0;j<Meadow::detailedIndices;j+=3){
+            const auto* tri=&indices[start+j];
+            for(U k=0;k<3;k++){
+                assert(tri[k]/Meadow::vertexStride==i);
+                auto v=tri[k]%Meadow::vertexStride;
+                assert(v>=16 && v<=53 && (v<41)==(j<69));
+                assert(tri[k]!=tri[(k+1)%3]);
+            }
+        }
     }
     Meadow::Source maze{"",1,0,true};
     const unsigned char leaf[]={44,65,8,255};

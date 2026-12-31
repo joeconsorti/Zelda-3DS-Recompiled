@@ -77,7 +77,10 @@ inline std::string playerName(HWND owner){
     auto box=CreateWindowExW(0,wc.lpszClassName,L"Enter your name",WS_POPUP,
         p.x,p.y,r.right,r.bottom,owner,nullptr,wc.hInstance,&grid);
     if(!box)return {};
-    EnableWindow(owner,FALSE);ShowWindow(box,SW_SHOW);SetFocus(box);
+    EnableWindow(owner,FALSE);
+    ShowWindow(box,SW_SHOW);
+    RedrawWindow(box,nullptr,nullptr,RDW_INVALIDATE|RDW_UPDATENOW|RDW_NOERASE);
+    SetFocus(box);
     WORD held=0xffff;
     while(IsWindowVisible(box)&&IsWindow(owner)){
         MSG m{};

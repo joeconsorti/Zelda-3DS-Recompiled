@@ -38,6 +38,8 @@ struct Test {
     float x{},y{};
     Presentation display;
     SceneFade expectedFade;
+    unsigned nameFrames{};
+    bool appletReturned{};
     Frame motionSource;
     float panOrigin{},heightOrigin{};
     static bool verify(void* arg,const char* name,const void* data,size_t size){
@@ -394,8 +396,9 @@ struct Test {
             std::ofstream(t.out+"/frame-"+std::to_string(n)+".bin.upper")
                 <<f.panelFrom<<" "<<f.gameplay<<" "<<f.pauseTabs<<" "<<f.startupPrompt;
         }
-        // submit consumes its input even when the transition guard retains
-        // the last black frame. Only those guarded frames may lack output.
+        // A guarded fade or name prompt consumes the input without
+        // publishing another frame. Check the real empty-file route too.
+        if(p.frame.namePrompt)++t.nameFrames;
         const bool fadeHold=!held && t.expectedFade.suppress(p.frame);
         if(!held){
             const auto accepted=t.display.submit(p.frame,p.displayTicks);
@@ -403,7 +406,7 @@ struct Test {
         }
         auto next=t.display.next(int64_t(n)*33333333,8333333,false);
         assert(held || (!next.generated && bool(next.frame)==!fadeHold));
-        if(next.frame)assert(next.frame->singleScreenReady());
+        if(next.frame)assert(next.frame->singleScreenReady() && !next.frame->namePrompt);
         if(sample)std::cout<<"Presented "<<n<<" draws "<<(next.frame?next.frame->draws.size():0)<<" map "<<stats.map
                            <<" status "<<stats.status<<" items "<<stats.items<<std::endl;
         if(n==665 && !fieldFixture && !snow && !memoryScene && !maskStory && !verifyCycle && !getenv("MM_EMPTY_SLOT"))assert(stats.map && stats.items && (layout.compact || stats.status));
@@ -568,7 +571,15 @@ int main(int argc,char** argv){
     if(getenv("MM_EMPTY_SLOT")){
         // The new, private test directory has no existing save. Use the
         // same name dialog return path as the Android activity.
-        name=[](Platform&,std::string& result){result="Test";puts("Name accepted");return true;};
+        name=[](Platform& p,std::string& result){
+            auto& test=*static_cast<Test*>(p.owner);
+            assert(test.nameFrames && !test.appletReturned);
+            test.display.invalidate();
+            test.appletReturned=true;
+            result="Test";
+            puts("Name accepted");
+            return true;
+        };
         t.buttons.clear();t.touches.clear();t.stick.clear();
         for(auto tick:{35,115,256,350}){
             t.buttons[tick]=tick<200?8:1;t.buttons[tick+4]=0;

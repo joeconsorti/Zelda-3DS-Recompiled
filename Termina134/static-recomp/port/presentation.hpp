@@ -28,6 +28,9 @@ struct SceneFade {
         return true;
     }
     bool suppress(const Frame& f){
+        // The host owns the entire name prompt. Keep its legacy opening and
+        // closing frames out of both interpolation history and the swapchain.
+        if(f.namePrompt){hold=0;return true;}
         if(f.title || f.menu || f.dekPage || f.pausePage || f.startupPrompt){hold=0;return false;}
         float a=0;
         bool black=false,world=false;

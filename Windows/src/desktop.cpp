@@ -903,6 +903,7 @@ int runGame(const char* pins){
         beat.stage="name-dialog";
         auto* host=static_cast<Desktop*>(p.owner);
         host->captureMouse(false);
+        host->screen.beginNameEntry();
         name=desktop::playerName(host->window);
         host->dx=host->dy=0;
         beat.stage="game-loop";

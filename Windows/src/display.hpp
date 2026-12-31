@@ -45,6 +45,9 @@ public:
             refresh=std::min<DWORD>(mode.dmDisplayFrequency,480);
         beat.refresh=refresh.load();
     }
+#ifdef TERMINA_BOOT
+    void beginNameEntry(){presentation.invalidate();}
+#endif
     void submit(Frame& input,Wide tick){
 #ifdef TERMINA_BOOT
         if(!presentation.submit(input,tick)){++beat.incomplete;return;}

@@ -178,12 +178,18 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
             android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Material_NoActionBar_Fullscreen);
             NameGrid grid=new NameGrid(handle);
             if(grid.handle==0){submitName(handle,"");return;}
+            // Paint the same opaque background as the grid from the first
+            // frame. A system enter/exit animation exposes the surface below.
+            android.view.Window window=dialog.getWindow();
+            window.setWindowAnimations(0);
+            window.setDimAmount(0f);
+            window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xff080604));
             dialog.setContentView(grid);
+            window.setLayout(-1,-1);
             dialog.setOnCancelListener(d -> { if(session==handle)submitName(handle,""); });
             dialog.setOnDismissListener(d -> { grid.release(); if (nameDialog == d) nameDialog = null; });
             nameDialog=dialog;
             dialog.show();
-            dialog.getWindow().setLayout(-1,-1);
             grid.requestFocus();
         });
     }

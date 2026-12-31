@@ -8,6 +8,45 @@ namespace OOT3D::GrassBlades {
 inline constexpr unsigned short Topology[] = {
     0,1,2, 1,3,2, 2,3,4, 5,6,7, 6,8,7, 7,8,9,
 };
+// The low six bits of a port vertex select a corner. A root still consumes
+// just two vec4 records, irrespective of the number of samples on its leaves.
+struct PortTopology {
+    static constexpr unsigned blockRoots=1024, vertexStride=64;
+    static constexpr unsigned ribbonIndices=sizeof(Topology)/sizeof(*Topology);
+    static constexpr unsigned cardStart=blockRoots*ribbonIndices;
+    static constexpr unsigned short distantCorners[]={10,11,14};
+    static constexpr unsigned distantStart=cardStart+blockRoots*6;
+    static constexpr unsigned detailedStart=distantStart+blockRoots*3;
+    static constexpr unsigned primary=12, companion=6;
+    static constexpr unsigned detailedIndices=6*(primary+companion)-6;
+    static constexpr unsigned indexBytes=(detailedStart+blockRoots*detailedIndices)*sizeof(unsigned short);
+    static_assert(blockRoots*vertexStride<=65536 && 16+2*(primary+companion)+2<=vertexStride);
+    static void writeIndices(unsigned char* dst){
+        auto* out=reinterpret_cast<unsigned short*>(dst);
+        auto repeat=[&](const unsigned short* corners,unsigned count){
+            for(unsigned i=0;i<blockRoots;i++)
+                for(unsigned j=0;j<count;j++)
+                    *out++=static_cast<unsigned short>(vertexStride*i+(corners[j]==9?4:corners[j]));
+        };
+        repeat(Topology,ribbonIndices);
+        repeat(Topology,6);
+        repeat(distantCorners,3);
+        // Pairs along each edge, ending at one pointed vertex per leaf.
+        // Keep both tips independent so they can have different curvature.
+        for(unsigned i=0;i<blockRoots;i++){
+            auto leaf=[&](unsigned start,unsigned steps){
+                for(unsigned j=0;j<steps;j++){
+                    unsigned short v=static_cast<unsigned short>(i*vertexStride+start+2*j);
+                    *out++=v;*out++=v+1;*out++=v+2;
+                    if(j+1==steps)break;
+                    *out++=v+1;*out++=v+3;*out++=v+2;
+                }
+            };
+            leaf(16,primary);
+            leaf(16+2*primary+1,companion);
+        }
+    }
+};
 inline constexpr auto VertexShader = R"(#version 450
 #ifdef SARIA_PORT
 layout(constant_id=0) const bool grass_card=false;
@@ -29,9 +68,9 @@ layout(push_constant) uniform BladePush {
 } p;
 void main() {
 #ifdef SARIA_PORT
-    // Low four bits address a corner, high bits select a packed 32-byte root.
-    int corner_index = gl_VertexIndex & 15;
-    int at = int(p.anchor_time.x) + 2 * (gl_VertexIndex >> 4);
+    // Low six bits address a corner, high bits select a packed 32-byte root.
+    int corner_index = gl_VertexIndex & 63;
+    int at = int(p.anchor_time.x) + 2 * (gl_VertexIndex >> 6);
     vec4 root_height = root_data[at];
     vec4 width_angle_phase_shade = root_data[at + 1];
 #else
@@ -108,7 +147,58 @@ void main() {
     width_angle_phase_shade.x *= smoothstep(120.,208.,lens_depth);
 #endif
     vec2 right = p.anchor_time.yz;
-    vec2 lateral = vec2(0.0);
+    vec2 lateral;
+    vec2 wind_dir = vec2(0.8, 0.6);
+    if (corner_index>=16) {
+        // Two independently rooted leaf surfaces. Coordinates along the
+        // centreline are (outward travel, elevation), in blade lengths.
+        bool main_leaf = corner_index < 41;
+        int joint = corner_index - (main_leaf ? 16 : 41);
+        t = float(joint >> 1) * (main_leaf ? 1.0/12.0 : 1.0/6.0);
+        side = (joint & 1)==0 ? -1.0 : 1.0;
+        float depth = (p.world_to_pica_clip * vec4(root,1.0)).w;
+        float weight = 1.0-smoothstep(6.0,12.0,depth/height);
+        float phase = width_angle_phase_shade.z;
+        vec2 axis = vec2(cos(width_angle_phase_shade.y),sin(width_angle_phase_shade.y));
+        vec2 across = main_leaf ? axis : vec2(-axis.y,axis.x);
+        vec2 outward = vec2(-across.y,across.x);
+        // Stable shape, angle and handedness for every replay of this root.
+        vec3 seed = fract(vec3(phase,phase+axis.x,phase-axis.y)*vec3(2.351,3.791,1.733));
+        outward *= seed.y<0.5 ? -1.0 : 1.0;
+        float curl = main_leaf ? smoothstep(0.45,0.82,seed.x) : 0.0;
+        float reach = main_leaf ? 0.18+0.28*seed.z : 0.30+0.25*seed.y;
+        float length_ratio = main_leaf ? 0.98+0.13*seed.y : 0.51+0.32*seed.x;
+        vec2 shoulder = mix(vec2(reach*0.45,0.83),vec2(0.75,1.46),curl);
+        vec2 tip = mix(vec2(reach,0.97-0.21*seed.z),vec2(0.58+0.18*seed.z,0.06+0.12*seed.y),curl);
+        float u = 1.0-t;
+        vec2 centre = t*(3.0*u*u*vec2(0.012,0.51)+t*(3.0*u*shoulder+t*tip));
+        centre *= length_ratio;
+        // Wind carries the arch. Both the root and the downturned tip
+        // stay close to the soil instead of sliding by a full blade length.
+        float rolling = sin(p.anchor_time.w*1.7-dot(root.xz,wind_dir)*0.028);
+        float flutter = sin(p.anchor_time.w*3.1+phase);
+        float wind = (rolling*0.12+flutter*0.045)*p.guest_depth.z;
+        float width = width_angle_phase_shade.x;
+        float taper = (main_leaf?0.77:0.60)*(1.0-t*t)*(0.94+0.12*seed.z);
+        float twist = (seed.z-0.5)*t*1.35;
+        vec2 edge = across*(1.0-0.5*twist*twist)+outward*twist;
+        vec2 close = outward*centre.x*height+edge*side*width*taper;
+        close += wind_dir*height*(wind+0.045)*centre.y*centre.y;
+        // Converge exactly onto the two projected triangles before switching
+        // to the existing distant geometry. Cards never enter this branch.
+        vec2 far_edge = right*dot(across,right)*side*width*u;
+        vec2 far = far_edge+wind_dir*height*(wind+0.15)*t;
+        lateral=mix(far,close,weight);
+        float lift=height*mix(t,centre.y,weight);
+        world_position=root+vec3(lateral.x,lift,lateral.y);
+        vec4 clip=p.world_to_pica_clip*vec4(world_position,1.0);
+        gl_Position=vec4(clip.xy*p.clip_scale.xy,-clip.z,clip.w);
+        blade_surface=vec2(mix(t,centre.y,weight),width_angle_phase_shade.w);
+        card_uv=vec2(side*u,weight);
+        card_params=vec4(main_leaf?1.0:0.0,seed.z,curl,seed.y);
+        return;
+    }
+    lateral = vec2(0.0);
     float curve = t;
     if (vertex != 4) {
         vec2 axis = vec2(cos(width_angle_phase_shade.y),sin(width_angle_phase_shade.y));
@@ -124,30 +214,6 @@ void main() {
             curve = mix(t*t,t,blend);
             lateral = side * tangent * width_angle_phase_shade.x * (1.0 - t * mix(0.92,1.0,blend));
         }
-    }
-    vec2 wind_dir = vec2(0.8, 0.6);
-    // Native clip depth frees guest_depth.x for the style switch. Fold
-    // each crossed pair apart at the tip, then converge before the LOD
-    // switch. Root-based variation stays fixed while the camera pans.
-    if (p.guest_depth.x > 0.0 && corner_index < 10) {
-        float depth = (p.world_to_pica_clip * vec4(root,1.0)).w;
-        float nearby = 1.0-smoothstep(6.0*height,12.0*height,depth);
-        float seed = fract(width_angle_phase_shade.z * 1.618);
-        float face = corner_index >= 5 ? -1.0 : 1.0;
-        float split = face * (0.07+0.12*seed);
-        lateral *= 1.0-nearby*(0.13+0.09*seed);
-        lateral += vec2(-wind_dir.y,wind_dir.x) * split * height * nearby * t*t;
-        height *= 1.0+nearby*face*(seed-0.42)*0.23;
-        // A minority of stems arch back over their middle joint. Both
-        // ribbons share this root-stable curve, including in a replay.
-        float hook = smoothstep(0.61,0.92,fract(seed*13.71)) * nearby;
-        vec2 axis = vec2(cos(width_angle_phase_shade.y),sin(width_angle_phase_shade.y));
-        axis *= seed < 0.5 ? -1.0 : 1.0;
-        float arch = t*(0.62-0.84*t);
-        lateral += axis * (hook*height*arch);
-        // Lower the tip without moving the roots or compressing the base.
-        height *= 1.0 - 0.28*hook*t*t;
-        card_uv = vec2(side, nearby);
     }
     float bend = 0.0;
     if (vertex >= 2) {
@@ -315,15 +381,18 @@ void main() {
     root_tint *= 1.0-contact;
     vec3 rgb=mix(root_tint,tip_tint,t);
 #ifdef SARIA_PORT
-    // Reuse the unused card coordinates on close ribbons for a central
-    // vein, asymmetric folds and a warmer translucent tip. No extra taps.
-    if (p.guest_depth.x > 0.0 && !grass_card && card_uv.y > 0.0) {
-        float vein = max(0.0,1.0-4.0*abs(card_uv.x));
-        float fold = 0.16*card_uv.x + 0.17*vein;
-        float warm = smoothstep(0.52,1.0,t) * (0.45+surface.y);
-        vec3 tone = vec3(0.085,0.056,0.012)*warm;
-        tone += vec3(0.04,0.01,-0.018)*(surface.y-0.5);
-        rgb += card_uv.y * (rgb*fold+tone);
+    if (!grass_card && card_uv.y>0.0) {
+        // A soft ridge down the lamina and lighter margins. The curved
+        // portion darkens again where the tip returns to the ground.
+        float cross_width = card_uv.x;
+        float rib = 1.0-smoothstep(0.0,0.19,abs(cross_width));
+        float face = (card_params.w-0.5)*cross_width;
+        float light = smoothstep(0.05,0.93,t);
+        vec3 base = mix(vec3(0.104,0.207,0.050),vec3(0.180,0.303,0.076),surface.y);
+        vec3 high = mix(vec3(0.248,0.443,0.150),vec3(0.480,0.583,0.146),card_params.y);
+        vec3 leaf = mix(base*(1.0-contact),high,light);
+        leaf *= 0.94+0.08*card_params.x+0.19*face+0.10*rib+0.12*cross_width*cross_width;
+        rgb=mix(rgb,leaf,card_uv.y);
     }
 #endif
 #ifdef MM3D_RENDERER

@@ -26,6 +26,26 @@ Frame pose(float x){
 }
 }
 int main(){
+    {
+        Presentation names;
+        auto files=pose(1);
+        files.dekPage=Frame::Files;
+        assert(names.submit(files,1));
+        auto shown=names.next(0,8333333);
+        assert(shown.frame && shown.frame->dekPage==Frame::Files);
+        for(int i=0;i<36;++i){
+            if(i==30)names.invalidate();
+            auto stale=pose(2);stale.dekPage=Frame::Files;stale.namePrompt=true;
+            assert(names.submit(stale,i+2));
+            assert(!stale.namePrompt);
+            auto frame=names.next((i+1)*33333333LL,8333333);
+            assert(!frame.frame || (i<30 && !frame.frame->namePrompt));
+        }
+        auto saved=pose(3);saved.dekPage=Frame::FilePrompt;
+        assert(names.submit(saved,39));
+        auto current=names.next(37*33333333LL,8333333);
+        assert(current.frame && current.frame->dekPage==Frame::FilePrompt && !current.generated);
+    }
     Presentation queue;
     constexpr int64_t tick=8333333;
     Frame blank;

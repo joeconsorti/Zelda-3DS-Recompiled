@@ -239,13 +239,13 @@ struct Frame : Geometry {
     U ownedForms{};
     bool gameplay{},pauseTabs{},tatl{};
     float tatlX{},tatlY{},tatlWidth{},tatlHeight{};
-    bool menu{},title{},startupPrompt{};
+    bool menu{},title{},startupPrompt{},namePrompt{};
     void clear(){
         hudInput.clear();
 #ifdef TERMINA_SESSION
         mainFinished=false;
 #endif
-        offerOffset=0;ownedForms=0;panelFrom=~0u;pausePage=dekPage=None;tatlWidth=tatlHeight=0;tatl=pauseTabs=gameplay=menu=title=startupPrompt=false;liveColors.clear();
+        offerOffset=0;ownedForms=0;panelFrom=~0u;pausePage=dekPage=None;tatlWidth=tatlHeight=0;tatl=pauseTabs=gameplay=menu=title=startupPrompt=namePrompt=false;liveColors.clear();
         sunClock=~0u;mist={};shadowStep[3]=0;glowRequested=true;upperClear=0;
         atlases.clear();atlasWords=0;
         meshes.clear();sharedVertices=sharedIndices=0;

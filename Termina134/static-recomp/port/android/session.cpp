@@ -307,6 +307,7 @@ struct Session {
             s.submittedName.clear();
         }
         const auto at=Platform::Clock::now();
+        s.presentation.invalidate(); // Never replay a file-selection pair after the applet.
         if(!s.completion.prompt(reinterpret_cast<jlong>(&s)))return false;
         std::unique_lock lock(s.mutex);
         s.wake.wait(lock,[&]{return app.cancelled || !s.awaitingName;});
