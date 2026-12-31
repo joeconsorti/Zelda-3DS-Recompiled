@@ -9,6 +9,13 @@ namespace saria::port {
 struct FirstPerson {
     MM3D::FirstPersonAim::State state;
     MM3D::StickControls::ShoulderInput fire;
+    // Host and native pad filters publish different records. Read the
+    // physical pair here even with free orbit disabled, including in zoom.
+    bool hostInput{};
+    Wide hostAxes{};
+    void sample(float x,float y){
+        hostInput=true;hostAxes=padSample(0,x,y,0.f);
+    }
     bool step(PlusMemory& m,Context& c,U index,U pc,GyroAim* gyro=nullptr){
         namespace a=MM3D::FirstPersonAim;
         if(index>=a::Sites.size() || a::Sites[index].retail!=pc)return false;
@@ -18,12 +25,29 @@ struct FirstPerson {
             // movement and menu direction routine unchanged.
             const auto directions=m.Read(r[0]+8);
             if(!directions)return false;
-            r[0]=!(*directions & 0xff000000u);
+            const bool moving=hostInput?((*directions & 0xf0000000u) || (hostAxes>>32)):
+                                        bool(*directions&0xff000000u);
+            bool manual=moving;
+            if(a::mouse_enabled.load()){
+                using namespace std::chrono;
+                a::last_aim_us.store(duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count());
+                std::scoped_lock lock(a::mouse.mutex);
+                manual|=a::mouse.captured && (a::mouse.counts[0]!=0 || a::mouse.counts[1]!=0);
+            }
+            // Zoom tests for idle before reading either axis.
+            if(gyro && GyroAim::gain.load()>0)manual|=gyro->delta[0]!=0 || gyro->delta[1]!=0;
+            r[0]=!manual;
             r[14]=pc+4;
         }else if(index>=a::LookInputY){
             U pad=r[index>=a::ZoomInputY?1:0];
             if(!m.Mapped(pad,0x60))return false;
-            c.fp[0]=a::ReadAimAxis(index,r,[&](U at){return m.Read(at).value_or(0);});
+            c.fp[0]=a::ReadAimAxis(index,r,[&](U at){
+                if(hostInput && at>=pad+0x50 && at<pad+0x60){
+                    const int shift=(at&4)?48:32;
+                    return std::bit_cast<U>(float(int16_t(hostAxes>>shift)));
+                }
+                return m.Read(at).value_or(0);
+            });
         }else{
             std::array<U,16> regs{};
             std::copy_n(r,15,regs.begin());regs[15]=pc+4;

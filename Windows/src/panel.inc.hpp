@@ -27,7 +27,7 @@
             auto it=std::find(order.begin(),order.end(),key);
             if(it!=order.end())std::rotate(order.begin(),it,it+1);
         };
-        if(tab==4){first(k_resumeHere);first(k_jump);first(k_dash);}
+        if(tab==4){first(k_resumeHere);first(k_jump);first(k_dash);first(k_textRate);}
         if(tab==1){first(k_mouseSwap);first(k_arrowMove);first(k_mouseSpeed);}
         if(!visible(selection))selection=order.front();
     }

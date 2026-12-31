@@ -28,12 +28,15 @@ for game in OOT3D MM3D; do
   printf '203 RCDATA "%s/fonts/NotoSerif-Regular.ttf"\n204 RCDATA "%s/fonts/Roboto-Medium.ttf"\n205 RCDATA "%s/vendor/dekui/externals/rocknroll-one/latin.ttf"\n' "$here" "$here" "${M:-$here/../Termina134/static-recomp}" >> "$out/game.rc"
   cp "${M:-$here/../Termina134/static-recomp}/vendor/dekui/externals/mm3d-imgui/imstb_truetype.h" "$out/"
   art="${O:-$here/../sariaui-android/static-recomp}/port/android/hyrule.jpg"
-  if [[ $game == MM3D ]];then art="${M:-$here/../Termina134/static-recomp}/port/android/map/termina.png";fi
+  if [[ $game == MM3D ]];then
+    art="${M:-$here/../Termina134/static-recomp}/port/android/map/termina.png"
+    cat "$out/map_layers.rc" >> "$out/game.rc"
+  fi
   printf '202 RCDATA "%s"\n' "$art" >> "$out/game.rc"
   cat >> "$out/game.rc" <<RC
 1 VERSIONINFO
-FILEVERSION 0,1,0,0
-PRODUCTVERSION 0,1,0,0
+FILEVERSION 0,1,1,0
+PRODUCTVERSION 0,1,1,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0x2L
 FILEOS 0x40004L
@@ -44,9 +47,9 @@ BEGIN
     BLOCK "040904b0"
     BEGIN
       VALUE "FileDescription", "$game Recompiled"
-      VALUE "FileVersion", "Alpha 0.1.0"
+      VALUE "FileVersion", "Alpha 0.1.1"
       VALUE "ProductName", "Zelda 3DS Recompiled"
-      VALUE "ProductVersion", "Alpha 0.1.0"
+      VALUE "ProductVersion", "Alpha 0.1.1"
       VALUE "OriginalFilename", "$game.exe"
     END
   END

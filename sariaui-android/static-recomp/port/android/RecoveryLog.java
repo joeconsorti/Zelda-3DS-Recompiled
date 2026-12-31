@@ -5,7 +5,7 @@ import java.util.Locale;
 
 // Keep each session's latest cumulative totals, never a per-frame disk log.
 final class RecoveryLog {
-    static final String BUILD_LABEL="Ocarina of Time 3D: Recompiled   •   Alpha 0.1.0   •   Build 167";
+    static final String BUILD_LABEL="Ocarina of Time 3D: Recompiled   •   Alpha 0.1.1   •   Build 168";
     private final String previous;
     private final long start;
     private String last="";

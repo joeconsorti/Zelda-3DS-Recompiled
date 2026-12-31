@@ -35,8 +35,7 @@ public final class TerminaMapTest {
     // Reference points read from the HD painting at 1280 x 720. The same
     // point must select the same native owl in the pause and flight views.
     static void anchors(){
-        int[][] targets={{326,405},{229,515},{669,69},{677,214},{666,386},
-                         {580,467},{722,535},{662,512},{1028,341},{1156,347}};
+        int[][] targets={{332,402},{325,549},{667,99},{678,221},{665,384},{583,440},{731,544},{656,515},{996,323},{1158,352}};
         TerminaMap m=new TerminaMap();
         int[] data=new int[COUNT];data[OWLS]=1023;data[MAPS]=63;
         for(int mode:new int[]{BROWSE,FLY}){

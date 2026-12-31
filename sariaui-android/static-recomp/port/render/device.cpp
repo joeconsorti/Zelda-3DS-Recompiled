@@ -536,10 +536,14 @@ bool Device::setup(){
 // Called only for validated indexed draws. Keep every alpha or border
 // discard and every additional image on the general shader.
 static U pipelineIndex(const Frame& frame,const Draw& d){
-#if __has_include("simple_materials.inc")
+#if defined(ZELDA_LOCAL_RENDERER) || __has_include("simple_materials.inc")
+#ifdef ZELDA_LOCAL_RENDERER
+    const auto& simple=zelda::renderer::simple;
+#else
     static constexpr bool simple[]={
 #include "simple_materials.inc"
     };
+#endif
     if((d.params.flags&materialFlag) && ((d.sampling>>8)&3)!=3 && ((d.sampling>>10)&3)!=3){
         auto* m=frame.pixels.data()+materialAt(d.params.flags);
         if(m[0]<std::size(simple) && simple[m[0]] && m[1]==7 && !(m[2]&1) &&

@@ -29,7 +29,7 @@ def panel(roots,keys):
             section=re.search(r'}else if\(section==(\d+)\)',line)
             if section:tab=int(section[1])
             if '}else{' in line:tab=2
-            m=re.search(r'(?:(\w+)=)?(effect|slider|toggle)\((\w+),"([^"]+)",(?:"([^"]+)",)?"(\w+)"',line)
+            m=re.search(r'(?:(\w+)=)?(effect|slider|speedChoices|toggle)\((\w+),"([^"]+)",(?:"([^"]+)",)?"(\w+)"',line)
             if not m:continue
             alias,kind,owner,label,hint,key=m.groups()
             if key not in keys or key in order:

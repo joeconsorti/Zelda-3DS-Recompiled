@@ -1,3 +1,4 @@
+// Modified for Zelda 3DS Recompiled relative to SariaUI-v1.0.0. Project revision 2026-12-30.
 // Affine pose blending adapted from DekUI's link_pose_math.h.
 // Copyright 2026 MM3D presentation contributors
 // SPDX-License-Identifier: GPL-2.0-or-later

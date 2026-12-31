@@ -1,3 +1,4 @@
+// Modified for Zelda 3DS Recompiled relative to SariaUI-v1.0.0. Project revision 2026-12-30.
 // Original USA OoT3D's dynamic skeleton-palette submission, verified in code.bin.
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once

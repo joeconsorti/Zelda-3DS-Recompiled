@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include <algorithm>
+#include "bindings.hpp"
 #include <string>
 #include <filesystem>
 namespace desktop {
@@ -29,6 +30,28 @@ struct Row {const wchar_t* key;const wchar_t* label;int base,low,high,step,tab,p
 #include "rows.inc"
 static_assert(std::size(rows)==OptionCount);
 struct Options {
+    BindingMap mapping;
+    int binding(bool pad,int action)const{
+        if(auto custom=mapping.custom[pad][action])return custom;
+        int i=action;
+        if(pad){
+            if(v[k_swap] && (i==8||i==9||i==12||i==13))i=21-i; // RB/RT and LB/LT
+            return BindingMap::pads[i];
+        }
+        if(v[k_arrowMove]){
+            if(i>=4&&i<=7)i+=10;else if(i>=14&&i<=17)i-=10;
+        }
+        if(v[k_mouseSwap]&&(i==21||i==22))i=43-i;
+        if(i==9&&v[k_jump])return VK_MENU;
+        return BindingMap::keys[i];
+    }
+    void bind(bool pad,int i,int code){
+        if(!BindingMap::valid(pad,code))return;
+        int old=binding(pad,i);
+        if(code)for(int j=0;j<(pad?BindingMap::padCount:BindingMap::keyCount);++j)
+            if(i!=j && binding(pad,j)==code && (pad||j!=23||v[k_jump]))mapping.custom[pad][j]=old;
+        mapping.custom[pad][i]=code;
+    }
     int v[OptionCount]{},original[OptionCount]{};
     int operator[](Option i)const{return v[i];}
     static bool cameraSetting(int i){
@@ -40,6 +63,7 @@ struct Options {
     }
     Options(){
         const auto path=home().parent_path()/L"desktop.ini";
+        mapping.persist(path.c_str(),false);
         // Migrate only MM's camera. An existing OOT profile and all other
         // user options survive. Subsequent MM edits are never reset.
         if(moon && !GetPrivateProfileIntW(game,L"directCameraVersion",0,path.c_str())){
@@ -63,6 +87,7 @@ struct Options {
     bool save(){
         std::error_code ec;std::filesystem::create_directories(home(),ec);
         const auto path=home().parent_path()/L"desktop.ini";
+        if(!mapping.persist(path.c_str(),true))return false;
         // Keep another running game’s settings, including its wider camera range.
         for(int i=0;i<OptionCount;++i){
             if(v[i]==original[i])continue;

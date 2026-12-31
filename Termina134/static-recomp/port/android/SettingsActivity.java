@@ -143,7 +143,6 @@ abstract class SettingsActivity extends Activity {
             toggle(body,"Termina map","Use the interactive map for browsing and Song of Soaring","atlas");
             toggle(body,"Compact clock","Show the small clock beside the minimap in place of the three-day timeline","sideClock");
             slider(body,"Clock size","clockSize",50,100,50);
-            slider(body,"Dialogue speed","textRate",0,2,0);
             slider(body,"Dialogue box size","textboxSize",80,110,80);
             slider(body,"Dialogue box position","textboxY",-20,5,0);
             slider(body,"Game language (next launch)","gameLanguage",0,3,0);
@@ -153,6 +152,10 @@ abstract class SettingsActivity extends Activity {
             toggle(body,"Menu motion","Animate the forest and menu transitions","motion");
         }else if(section==1){
             String key=options.layout(w,h).profile;
+            gap(body,6);
+            body.addView(action("Keyboard and mouse bindings",true,()->HardwareBindings.show(this,false)),row(MATCH_PARENT,dp(49)));
+            gap(body,6);
+            body.addView(action("Controller bindings",true,()->HardwareBindings.show(this,true)),row(MATCH_PARENT,dp(49)));
             gap(body,6);
             body.addView(action("Arrange touch controls",true,()->show(EDITOR)),row(MATCH_PARENT,dp(49)));
             gap(body,8);
@@ -200,6 +203,8 @@ abstract class SettingsActivity extends Activity {
             slider(body,"Mouse sensitivity","mouseSpeed",25,300,100);
             toggle(body,"Dialogue camera","Use Majora’s Mask style conversation framing","dialogue");
         }else if(section==4){
+            speedChoices(body,"Dialogue speed","textRate",0,2,0);
+            gap(body,16);
             body.addView(text("Start opens the inventory. Use L and R to change pages. Hold ZR and press X or Y for slots I and II, or A for the instrument. ZL opens the pictograph box.",15,MINT,false));
             gap(body,12);
             toggle(body,"Cycle arrows","Use L and R while aiming the bow","arrows");
@@ -351,6 +356,50 @@ abstract class SettingsActivity extends Activity {
             case "farDensity":return n==0?"Auto":Math.max(17,n)+"%";
             default:return n+"%";
         }
+    }
+    // Discrete choices keep all three speeds visible, including with a gamepad.
+    void speedChoices(LinearLayout parent,String name,String key,int min,int max,int initial){
+        LinearLayout line=stack(false);
+        TextView title=text(name,16,IVORY,false);
+        title.setGravity(Gravity.START);
+        line.addView(title,new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
+        RadioGroup choices=new RadioGroup(this);
+        choices.setOrientation(LinearLayout.HORIZONTAL);
+        choices.setContentDescription(name);
+        int[] ids=new int[max-min+1];
+        for(int i=min;i<=max;++i){
+            RadioButton button=new RadioButton(this);
+            button.setId(ids[i-min]=View.generateViewId());
+            button.setButtonDrawable((Drawable)null);
+            button.setText(display(key,i));
+            button.setContentDescription(name+", "+display(key,i));
+            button.setTypeface(title.getTypeface());
+            button.setTextSize(14);
+            button.setGravity(Gravity.CENTER);
+            button.setPadding(0,0,0,0);
+            button.setMinWidth(0);
+            button.setTextColor(new ColorStateList(new int[][]{{android.R.attr.state_checked},{}},
+                new int[]{INK,IVORY}));
+            StateListDrawable fill=new StateListDrawable();
+            fill.addState(new int[]{android.R.attr.state_checked,android.R.attr.state_focused},surface(MINT,GOLD,12));
+            fill.addState(new int[]{android.R.attr.state_checked},surface(MINT,0,12));
+            fill.addState(new int[]{android.R.attr.state_focused},surface(0x44222222,GOLD,12));
+            fill.addState(new int[]{},surface(0x55000000,0x55ffffff,12));
+            button.setBackground(fill);
+            RadioGroup.LayoutParams params=new RadioGroup.LayoutParams(0,dp(48),1);
+            if(i>min)params.setMarginStart(dp(5));
+            choices.addView(button,params);
+        }
+        choices.check(ids[Math.max(min,Math.min(max,options.number(key,initial)))-min]);
+        choices.setOnCheckedChangeListener((group,id)->{
+            for(int i=0;i<ids.length;++i)if(ids[i]==id)options.set(key,min+i);
+        });
+        resetControl(parent,line,name,()->{
+            choices.check(ids[initial-min]);
+            options.reset(key);
+        });
+        parent.addView(line,row(MATCH_PARENT,WRAP_CONTENT));
+        parent.addView(choices,row(MATCH_PARENT,WRAP_CONTENT));
     }
     void slider(LinearLayout parent,String name,String key,int min,int max,int initial){
         gap(parent,12);

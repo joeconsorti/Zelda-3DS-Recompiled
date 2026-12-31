@@ -41,6 +41,19 @@ def run(android, runtime, destination, scratch):
             shutil.copyfile(source, target)
             if channel.digest(target) != expected:
                 raise ValueError(f"Android package changed during build: {target.name}")
+        verifier=channel.ROOT.parent/'tools/renderer/verify_package.py'
+        mm=android/channel.generated('MM3D')
+        oot=android/channel.generated('OOT3D')
+        host=Path(env['W'])
+        for game,platform,tables,modules in (
+                ('MM3D','mm',host/'mm/data',mm),
+                ('OOT3D','oot',oot,oot)):
+            checked(sys.executable,'-B',verifier,platform,tables,modules,output/channel.apk_name(game))
+            if game=='OOT3D':
+                modules=host/'play/oot/groups'
+                platform='oot-win'
+            checked(sys.executable,'-B',verifier,platform,tables,modules,
+                    output/f'{game}-{versions[game]}-Windows-x64.zip')
         names = {f"{g}-{v}-Windows-x64.zip" for g,v in versions.items()} | {p.name for p in apks}
         if {p.name for p in output.iterdir()} != names:
             raise ValueError("Unexpected release contents")

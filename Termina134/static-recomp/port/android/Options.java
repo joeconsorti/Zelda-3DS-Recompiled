@@ -18,6 +18,8 @@ final class Options {
         return n;
     }
     boolean on(String k){
+        if(k.equals("aimMouse"))return prefs.getBoolean(k,true);
+        if(k.equals("directGyro"))return prefs.getBoolean(k,true);
         if(k.equals("fxaa"))return prefs.getBoolean(k,false);
         // Existing profiles used sliders with a built-in off position.
         if(k.equals("enhanced"))return prefs.getBoolean(k,number("resolution",2)>1);

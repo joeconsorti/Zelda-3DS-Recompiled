@@ -35,13 +35,20 @@ for g in oot mm; do
   if [[ "$D/src/filter.glsl" -nt groups/scene_groups.inc || ! -f groups/scene_groups.inc || "$D/tools/scene_shaders.py" -nt groups/scene_groups.inc || "$gen/shaders.bin" -nt groups/scene_groups.inc || "$O/port/render/ui.frag" -nt groups/scene_groups.inc ]]; then
     python3 -B "$D/tools/scene_shaders.py" "$O" "$gen" "${OOT_MATERIAL_DATA:-$PWD/install/data}" "$PWD/groups" >&2
   fi
-  flags="-Igroups $flags -I$gen -DSARIA_PORT -DSARIA_LOCAL_IMPORT -DSARIA_ENTRY_COUNT=992874 -DSARIA_INITIAL_BYTES=4567040"
+  flags="$flags -I$gen -DSARIA_PORT -DSARIA_LOCAL_IMPORT -DSARIA_ENTRY_COUNT=992874 -DSARIA_INITIAL_BYTES=4567040"
   files="tree/port/platform.cpp $files tree/port/frame.cpp tree/port/plus_assets.cpp $O/../src/oot3d/hd_rupee_font.cpp $O/../src/oot3d/hd_font_artwork.cpp $O/../src/oot3d/hd_system_font.cpp"
  fi
- blob=$gen/shaders.bin
- if [[ $g = oot ]];then blob=$PWD/groups/shaders.bin;fi
+ renderer="$D/../tools/renderer"
+ if [[ $g = oot ]];then
+   python3 -B "$renderer/profile_build.py" oot-win "$gen" "$PWD/groups" "$PWD/common" >&2
+ else
+   python3 -B "$renderer/profile_build.py" mm "$W/mm/data" "$gen" "$PWD/common" >&2
+ fi
+ flags="-DZELDA_LOCAL_RENDERER -I$PWD/common -I$renderer $flags"
+ files="$files $renderer/runtime.cpp"
+ blob=$PWD/common/shaders.bin
  echo ".section .rdata; .balign 16; .globl saria_shader_words; saria_shader_words:; .incbin \"$blob\"" > shaders.S
- test spv.o -nt "$blob" || "$CXX" -c shaders.S -o spv.o
+ test spv.o -nt "$blob" && test spv.o -nt shaders.S || "$CXX" -c shaders.S -o spv.o
  flags="$flags -I$O/../src"
  if [[ ! -f flags || $(cat flags) != "$flags" ]];then echo "$flags" >flags;fi
  echo "$files" >files

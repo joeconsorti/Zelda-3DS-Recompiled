@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include "frame.hpp"
+#ifdef ZELDA_LOCAL_RENDERER
+#include "renderer_runtime.hpp"
+#endif
 
 namespace saria::port {
 // Scale the signed CMB offset to small coplanar separation on D16. Applying raw -512 as
@@ -29,6 +32,10 @@ inline float sceneDepthBias(const Draw& d,const U* material,float depthSteps=1.f
         return -1.f;
     return sceneDepthBias(material[2])*depthSteps;
 }
+#ifdef ZELDA_LOCAL_RENDERER
+using MaterialState=zelda::renderer::State;
+using MaterialEntry=zelda::renderer::Entry;
+#else
 struct MaterialState {
     uint8_t depth,write,compare,blend,source,destination,operation,cull;
     bool operator==(const MaterialState&)const=default;
@@ -39,17 +46,23 @@ struct MaterialEntry {
     uint8_t pipeline;
     uint16_t lighting; // distribution, normal-map slot and Z reconstruction
 };
+#endif
 inline Wide hashMaterial(Wide key,const unsigned char* bytes,U count){
     for(U i=0;i<count;++i)key=(key^bytes[i])*1099511628211ull;
     return key;
 }
 template<class Memory>
 MaterialEntry copiedMaterial(const Memory& ram,U address,U table){
-#if __has_include("material_keys.inc")
+#if defined(ZELDA_LOCAL_RENDERER) || __has_include("material_keys.inc")
+#ifdef ZELDA_LOCAL_RENDERER
+    using Key=zelda::renderer::Key;
+    const auto& keys=zelda::renderer::keys;
+#else
     struct Key {Wide value;MaterialEntry entry;};
     static constexpr Key keys[]={
 #include "material_keys.inc"
     };
+#endif
     const auto* m=ram.at(address,348);
     if(!m || !table)return {};
     U count=ram.get(address+0x120);
@@ -73,17 +86,25 @@ MaterialEntry copiedMaterial(const Memory& ram,U address,U table){
 #endif
     return {};
 }
+#ifdef ZELDA_LOCAL_RENDERER
+using UiProgram=zelda::renderer::Interface;
+#else
 struct UiProgram {
     Wide key;
     U program;
     bool second;
 };
+#endif
 inline UiProgram uiProgram(const unsigned char* stages,U count){
-#if __has_include("ui_materials.inc")
+#if defined(ZELDA_LOCAL_RENDERER) || __has_include("ui_materials.inc")
     if(!stages || !count || count>6)return {};
+#ifdef ZELDA_LOCAL_RENDERER
+    const auto& entries=zelda::renderer::interfaces;
+#else
     static constexpr UiProgram entries[]={
 #include "ui_materials.inc"
     };
+#endif
     // Match the compiler's active fields, ignoring per-stage tail padding.
     Wide key=14695981039346656037ull;
     for(U i=0;i<count;++i)key=hashMaterial(key,stages+40*i,38);
@@ -95,7 +116,13 @@ inline UiProgram uiProgram(const unsigned char* stages,U count){
 #endif
     return {};
 }
-#if __has_include("material_states.inc")
+#if defined(ZELDA_LOCAL_RENDERER) || __has_include("material_states.inc")
+#ifdef ZELDA_LOCAL_RENDERER
+inline constexpr U materialCount=zelda::renderer::profile::material_states;
+inline constexpr U materialBaseCount=zelda::renderer::profile::base;
+inline const auto& materialStates=zelda::renderer::states;
+inline const auto& materialShaders=zelda::renderer::stages;
+#else
 inline constexpr MaterialState materialStates[]={
 #include "material_states.inc"
 };
@@ -112,10 +139,15 @@ inline constexpr const char* materialShaders[]={
 #include "material_shaders.inc"
 };
 static_assert(std::size(materialShaders)==materialCount);
+#endif
 inline MaterialEntry materialFor(Wide offset){
+#ifdef ZELDA_LOCAL_RENDERER
+    const auto& entries=zelda::renderer::entries;
+#else
     static constexpr MaterialEntry entries[]={
 #include "material_index.inc"
     };
+#endif
     auto it=std::lower_bound(std::begin(entries),std::end(entries),offset,
         [](const MaterialEntry& e,Wide key){return e.offset<key;});
     return it!=std::end(entries) && it->offset==offset?*it:MaterialEntry{};

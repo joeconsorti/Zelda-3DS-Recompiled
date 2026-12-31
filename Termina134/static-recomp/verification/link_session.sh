@@ -27,7 +27,9 @@ if ground != len(mm_meadow.GROUND) or total-ground != len(mm_meadow.FOREGROUND):
     raise ValueError('incomplete MM3D grass or fairy bindings')
 PYMEADOW
 python3 -B verification/dek_font.py "$out"
-opts=(-std=c++20 -O2 -ffp-contract=off -fPIC -fvisibility=hidden -fvisibility-inlines-hidden
+renderer="$(realpath ../../tools/renderer)"
+python3 -B "$renderer/profile_build.py" mm "$data" "$out" "$out/common"
+opts=(-DZELDA_LOCAL_RENDERER -I"$out/common" -I"$renderer" -std=c++20 -O2 -ffp-contract=off -fPIC -fvisibility=hidden -fvisibility-inlines-hidden
       -Wframe-larger-than=196608 -Werror=frame-larger-than
       -I"$out" -I"$data" -I. -Ivendor/dekui/externals/mm3d-imgui -Ivendor/dekui -I"$src" -DANDROID -DTERMINA_SESSION -DTERMINA_BOOT
       -DTERMINA_DIRECT -DTERMINA_NATIVE_SCENE -DSARIA_GAME_RECOMP -DSARIA_ENTRY_COUNT=1349233)
@@ -36,7 +38,7 @@ target="$out/libsaria_port.so"
     -ffunction-sections -fdata-sections -Wl,--gc-sections,-z,defs,-z,now,-z,relro,-z,noexecstack,-z,max-page-size=16384 \
     -Wl,-soname,libsaria_port.so fresh.cpp phone/bridge.S phone/helpers.cpp offline/assets.cpp \
     port/{files,saves,audio,sources}.cpp port/android/session.cpp port/render/{device,effects}.cpp \
-    offline/shaders.{cpp,S} -lvulkan -laaudio -landroid -llog -o "$target"
+    "$renderer/runtime.cpp" offline/shaders.{cpp,S} -lvulkan -laaudio -landroid -llog -o "$target"
 "$tools/llvm-readelf" -W -l -d -h "$target" > "$out/session.elf"
 "$tools/llvm-nm" -D --defined-only "$target" > "$out/session.exports"
 python3 -B - "$out" <<'PY'

@@ -41,7 +41,7 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
             android.graphics.Bitmap image=android.graphics.BitmapFactory.decodeStream(stream,null,opts);
             if(image==null)return;
             try{
-                if(image.getWidth()!=1980 || image.getHeight()!=1440 ||
+                if(image.getWidth()!=1920 || image.getHeight()!=1080 ||
                    image.getConfig()!=android.graphics.Bitmap.Config.ARGB_8888)return;
                 java.nio.ByteBuffer rgba=java.nio.ByteBuffer.allocateDirect(image.getByteCount());
                 image.copyPixelsToBuffer(rgba);
@@ -51,6 +51,8 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
             android.util.Log.w("Saria","Hyrule map unavailable",error);
         }
     }
+    private static native void aimOptions(int sensitivity,int gain,int invert);
+    private static native void mouseAim(boolean captured,float x,float y);
     private static native void orbit(float x,float y);
     private static native void tune(long session,int flags,int[] values);
     private static native int shortcuts(long session);
@@ -154,7 +156,7 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
         moveZone=options.number("moveZone",12)*.01f;
         lookZone=options.number("lookZone",12)*.01f;
         triggerLevel=options.number("triggerLevel",35)*.01f;
-        interpolation=options.on("interp");swap=options.on("swap");haptics=options.on("haptic");
+        interpolation=options.on("interp");swap=options.on("swap");bindings.load(options);labelSource=0;haptics=options.on("haptic");
         volume=options.on("mute")?0:options.number("volume",100)/100f;
         dual=options.on("dual");
         if(dual)lower=false;
@@ -174,6 +176,9 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
             orbit(0,0);
             tune(session,options.flags(),options.tuning());
             int resolution=options.on("enhanced")?Math.max(2,options.number("resolution",2)):1;
+            aimOptions(options.number("mouseSpeed",100),
+                       options.on("directGyro")?options.number("gyroGain",100):-1,
+                       (options.on("gyroPitch")?1:0)|(options.on("gyroYaw")?2:0));
             configure(session,mask,interpolation,resolution,options.number("shadowSize",3),options.picture());
             String settings="Settings effects="+mask+" resolution="+resolution+" interpolation="+interpolation+
                 " shadow="+options.number("shadowSize",3)+" picture="+java.util.Arrays.toString(options.picture());
@@ -361,7 +366,28 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
         if (previous != null) audio.abandonAudioFocusRequest(previous.request);
     }
 
+    private void syncMouse(boolean focused){
+        if(view==null || Build.VERSION.SDK_INT<26)return;
+        if(focused && playing() && options.on("aimMouse")){
+            if(!view.hasPointerCapture()){
+                view.setFocusableInTouchMode(true);
+                view.requestFocus();
+                view.requestPointerCapture();
+            }
+        }else if(view.hasPointerCapture()){
+            view.releasePointerCapture();
+            mouseAim(false,0,0);
+        }
+    }
+
+    @Override public void onPointerCaptureChanged(boolean captured){
+        super.onPointerCaptureChanged(captured);
+        mouseAim(captured,0,0);
+        if(!captured && mouseButtons!=0){mouseButtons=0;send();}
+    }
+
     @Override public void onWindowFocusChanged(boolean visible) {
+        syncMouse(visible);
         super.onWindowFocusChanged(visible);
         if (visible) { immersive(); requestFocus(); }
     }
@@ -442,7 +468,15 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
 
     private SurfaceView view;
     private boolean resumed, ready;
-    private final int[] keys = new int[48], sent = new int[48];
+    private static native void hardwareLabels(boolean pad,byte[] text);
+    private int labelSource;
+    private void captions(boolean pad){
+        if(labelSource==(pad?1:2))return;
+        hardwareLabels(pad,bindings.badges(pad));labelSource=pad?1:2;
+    }
+    private final HardwareBindings bindings=new HardwareBindings();
+    private int mouseButtons;
+    private final int[] keys = new int[48], sent = new int[96];
     private boolean leftTrigger,rightTrigger;
     private int count;
     private TouchControls touch;
@@ -462,6 +496,13 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         requestRefresh();
         view = new SurfaceView(this);
+        if(Build.VERSION.SDK_INT>=26)view.setOnCapturedPointerListener((v,e)->{
+            if(!playing() || !e.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE))return false;
+            if(mouseButtons!=e.getButtonState()){mouseButtons=e.getButtonState();send();}
+            if(e.getActionMasked()==MotionEvent.ACTION_MOVE && (e.getX()!=0 || e.getY()!=0))
+                mouseAim(true,e.getX(),e.getY());
+            return true;
+        });
         view.getHolder().addCallback(this);
         touch = new TouchControls(this,false);
         touch.setOnTouchListener((ignored,event)->{
@@ -547,7 +588,7 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
     private void update() {
         if (!playing() || !ready) {
             count = 0;
-            leftTrigger=rightTrigger=false;
+            leftTrigger=rightTrigger=false;mouseButtons=0;
             touch.clear();
             x = y = rx = ry = hatX = hatY = 0;
             if(rumble)motor.cancel();
@@ -556,6 +597,7 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
         if(playing()&&ready)icons.run();
         if (playing() && ready) requestFocus();
         else releaseFocus();
+        syncMouse(hasWindowFocus());
         if (session != 0) active(session, playing() && ready, getWindowManager().getDefaultDisplay().getRotation());
         resetMeter();
     }
@@ -622,15 +664,34 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
     private void send() {
         if (session == 0 || !ready || !playing()) return;
         int n = count;
+        int kx=0,ky=0;
         System.arraycopy(keys,0,sent,0,count);
         if(leftTrigger)sent[n++]=KeyEvent.KEYCODE_BUTTON_L2;
         if(rightTrigger)sent[n++]=KeyEvent.KEYCODE_BUTTON_R2;
         if (Math.abs(hatX) > .5f) sent[n++] = hatX > 0 ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT;
         if (Math.abs(hatY) > .5f) sent[n++] = hatY > 0 ? KeyEvent.KEYCODE_DPAD_DOWN : KeyEvent.KEYCODE_DPAD_UP;
+        for(int bit=1;bit<=16;bit<<=1)if((mouseButtons&bit)!=0)sent[n++]=-(HardwareBindings.MOUSE+bit);
+        if(n>0)captions(sent[n-1]>0);
+        else if(rx!=0||ry!=0||x!=0||y!=0||labelSource==0)captions(true);
+        int held=n;
+        for(int i=0;i<held;i++){
+            int index=bindings.find(sent[i]>0,Math.abs(sent[i]));
+            if(index<0){sent[i]=0;continue;}
+            if(index<14)sent[i]=HardwareBindings.PAD[index];
+            else if(index<=17){
+                if(index<16)kx+=index==14?1:-1;else ky+=index==16?-1:1;
+                sent[i]=0;
+            }else if(index<20)sent[i]=HardwareBindings.PAD[index==18?1:9];
+            else{
+                sent[i]=KeyEvent.KEYCODE_BUTTON_R2;
+                sent[n++]=index==20?KeyEvent.KEYCODE_BUTTON_X:KeyEvent.KEYCODE_BUTTON_Y;
+            }
+        }
+        int physical=n;
         for (int i=0; i<TouchControls.CODES.length; i++)
             if ((touch.buttons & (1<<i)) != 0) sent[n++] = TouchControls.CODES[i];
         boolean stick = touch.x != 0 || touch.y != 0;
-        if(swap)for(int i=0;i<n;i++){
+        if(swap)for(int i=physical;i<n;i++){
             switch(sent[i]){
                 case KeyEvent.KEYCODE_BUTTON_L1:sent[i]=KeyEvent.KEYCODE_BUTTON_L2;break;
                 case KeyEvent.KEYCODE_BUTTON_L2:sent[i]=KeyEvent.KEYCODE_BUTTON_L1;break;
@@ -642,7 +703,7 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
         // Physical axes have already been filtered. Retain the touch stick's
         // original 12 percent centre without imposing a second dead zone.
         float gain=stick?axisGain(touch.x,touch.y,.12f):1;
-        input(session, sent, n, stick ? touch.x*gain : x, stick ? touch.y*gain : y, touch.u, touch.v);
+        input(session, sent, n, stick ? touch.x*gain : kx!=0?kx:x, stick ? touch.y*gain : ky!=0?ky:y, touch.u, touch.v);
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         int code = e.getKeyCode();
@@ -661,8 +722,9 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
             if(e.getAction()==KeyEvent.ACTION_UP&&!e.isCanceled())flip();
             return true;
         }
-        if (!(KeyEvent.isGamepadButton(code) || (code >= KeyEvent.KEYCODE_DPAD_UP &&
-              code <= KeyEvent.KEYCODE_DPAD_RIGHT))) return super.dispatchKeyEvent(e);
+        boolean controller=HardwareBindings.controller(e);
+        if(bindings.find(controller,code)<0)return super.dispatchKeyEvent(e);
+        if(!controller)code=-code;
         touch.controller();
         int i = 0;
         while (i < count && keys[i] != code) ++i;
@@ -672,15 +734,15 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
         return true;
     }
     @Override public boolean onGenericMotionEvent(MotionEvent e) {
-        if (pauseOpen || !e.isFromSource(InputDevice.SOURCE_JOYSTICK)) return super.onGenericMotionEvent(e);
+        if (pauseOpen || (!e.isFromSource(InputDevice.SOURCE_JOYSTICK) &&
+                !e.isFromSource(InputDevice.SOURCE_GAMEPAD))) return super.onGenericMotionEvent(e);
         touch.controller();
         x = e.getAxisValue(MotionEvent.AXIS_X);
         y = e.getAxisValue(MotionEvent.AXIS_Y);
-        InputDevice device=e.getDevice();
-        boolean z=device!=null&&device.getMotionRange(MotionEvent.AXIS_Z,e.getSource())!=null
-                &&device.getMotionRange(MotionEvent.AXIS_RZ,e.getSource())!=null;
-        rx=e.getAxisValue(z?MotionEvent.AXIS_Z:MotionEvent.AXIS_RX);
-        ry=e.getAxisValue(z?MotionEvent.AXIS_RZ:MotionEvent.AXIS_RY);
+        float z=e.getAxisValue(MotionEvent.AXIS_Z),rz=e.getAxisValue(MotionEvent.AXIS_RZ);
+        float ax=e.getAxisValue(MotionEvent.AXIS_RX),ay=e.getAxisValue(MotionEvent.AXIS_RY);
+        boolean useZ=z*z+rz*rz>=ax*ax+ay*ay;
+        rx=useZ?z:ax;ry=useZ?rz:ay;
         float move=axisGain(x,y,moveZone),look=axisGain(rx,ry,lookZone);
         x*=move;y*=move;rx*=look;ry*=look;
         leftTrigger=Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER),e.getAxisValue(MotionEvent.AXIS_BRAKE))>triggerLevel;

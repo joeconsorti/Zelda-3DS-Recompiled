@@ -24,6 +24,8 @@ def link(folder, python=None):
     target = folder / 'libsaria_port.so'
     inputs = sources(folder, local=bool(python))
     if python:
+        renderer=PORT.parents[2]/'tools/renderer'
+        inputs=['-DZELDA_LOCAL_RENDERER','-I',folder/'common','-I',renderer,*inputs,renderer/'runtime.cpp']
         inputs += ['-DSARIA_LOCAL_IMPORT', '-DSARIA_PORT', '-I', python / 'include/python3.14',
                    PORT / 'local/android.cpp', HERE.parent / 'phone/compiler.cpp',
                    '-L', python / 'lib', '-lpython3.14']

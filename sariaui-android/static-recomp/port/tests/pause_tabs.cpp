@@ -174,7 +174,7 @@ static void checkHyrule(){
         old.width=1024;old.height=512;
         assert(f.attach(original,1024,512,old.texel));
         f.draws[2].params.texel=old.texel;
-        if(pressure)f.pixels.resize(1048576);
+        if(pressure)f.pixels.resize(2*1048576);
         PauseSkin skin;
         skin.paper=paper;
         skin.chart={10,4095,4,2,true};
@@ -237,7 +237,7 @@ static void checkHyrule(){
         view.reset();view.frame(map);
         assert(map.zoom()==1 && !view.contact(target));
     }
-    for(float span:{320.f,400.f,426.66667f,560.f,853.f})
+    for(float span:{320.f,360.f,400.f,426.66667f,480.f,560.f,640.f,853.33333f})
         for(bool mirror:{false,true})for(unsigned z=0;z<4;++z)for(unsigned i=0;i<places.size();++i){
             State board{i,4095,0,z,mirror};
             auto screen=[span](Point local){
@@ -245,6 +245,13 @@ static void checkHyrule(){
                 return State::logical(std::floor(120.f*16/9+k*local.x)+.5f,
                     std::floor(State::mid+k*(local.y-State::mid))+.5f,span);
             };
+            auto preview=board.preview();
+            auto pin=board.landmark(i);
+            assert(preview.x>=0 && preview.y>=0 && preview.x+preview.w<=1.00001f && preview.y+preview.h<=1.00001f);
+            assert(std::abs((preview.w*Paper::width)/(preview.h*Paper::height)-87.f/50)<.00001f);
+            assert(pin.x>preview.x && pin.x<preview.x+preview.w && pin.y>preview.y && pin.y<preview.y+preview.h);
+            assert(State::inside(board.pin(i),12));
+            assert(-State::left*State::scale(span)<=span/2-4.99f);
             auto hit=screen(board.pin(i));
             auto result=board.contact(hit);
             assert(result && std::abs((*result)[0]*320-(mirror?320-places[i].u:places[i].u))<.01f);

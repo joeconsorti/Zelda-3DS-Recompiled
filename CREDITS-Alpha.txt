@@ -1,11 +1,11 @@
 Zelda 3DS Recompiled: Ocarina of Time & Majora's Mask 3D
-Alpha 0.1.0
+Alpha 0.1.1
 
 Project foundations
   DekUI by tgacquin and contributors    https://github.com/tgacquin/mm3d-dekui
   SariaUI by tgacquin and contributors  https://github.com/tgacquin/oot3d-sariaui
 
-Majora’s Map by Nerrel, used with permission. The fan maps and launcher
+The project owner illustrated Hyrule and both states of Termina. Maps and launcher
 illustrations are separate from the GPL source. No permission to reuse
 the artwork independently is implied.
 

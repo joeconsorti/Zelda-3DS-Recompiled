@@ -90,7 +90,7 @@ struct Chart {
         a.quad(0,0,1,240,0x193d32,0x081615);
         a.origin(a.Chart);
         for(int sign:{-1,1}){
-            const float x=sign*174.f;
+            const float x=sign*(-State::left);
             a.opacity=.18f;
             for(float r:{49.f,68.f,90.f}){
                 for(int k=0;k<36;++k){
@@ -109,6 +109,7 @@ struct Chart {
         a.opacity=1;
         a.frame(State::left-2,State::top-2,State::width+4,State::height+4,
                 a.gold,0x51351c,0x51351c,6.2f,.75f);
+        a.origin(a.Chart,State::panelOffset);
         a.frame(71,37.5f,103,168,0xc19b60,0x25463a,0x0d2520,7.4f,.65f);
         a.frame(77.5f,65.5f,90,53,0xcaa367,0x10251e,0x10251e,5.5f);
     }
@@ -149,6 +150,7 @@ struct Chart {
             {U"Zoom",U"Zoom",U"Zoom"},{U"Gold Skulltulas",U"Skulltulas d'or",U"Skulltulas doradas"}};
 
         const auto& s=state;
+        a.origin(a.Chart,State::panelOffset);
         constexpr float cx=122.5f;
         a.flourish(cx,37.5f,23);
         a.text(places[s.selected].names[language],cx,52,11.8f,93);
@@ -174,6 +176,7 @@ struct Chart {
         const int tenths=int(s.zoom()*10+.5f);
         const char32_t label[]={char32_t(U'0'+tenths/10),U'.',char32_t(U'0'+tenths%10),U'x',0};
         a.text(label,cx,191,10,27);
+        a.origin(a.Chart);
         for(bool plus:{false,true}){
             const float x=plus?State::plusX:State::minusX,y=State::zoomY;
             const bool enabled=plus?s.zoom()<4:s.zoom()>1;
@@ -201,21 +204,19 @@ struct Chart {
     void contents(Frame& f)const{
         const auto& handles=f.mapLayer.tiles;
         const U texel=f.mapLayer.texel;
-        const auto point=state.landmark(state.selected);
-        constexpr float sw=.197f,sh=sw*1.375f*50/87;
-        Rect detail{std::clamp(point.x-sw*.5f,0.f,1-sw),std::clamp(point.y-sh*.5f,0.f,1-sh),sw,sh};
+        const Rect detail=state.preview();
         for(unsigned i=0;i<4;++i){
             PauseBrush tile(f,handles[i],light);
             tile.origin(tile.Chart);
             tile.draw.params.width=Paper::pitch;tile.draw.params.height=Paper::rows;
             image(tile,i,state.crop(),{State::left,State::top,State::width,State::height});
-            image(tile,i,detail,{79,67,87,50});
+            image(tile,i,detail,State::previewBox);
             if(tile.draw.count)f.draws.push_back(tile.draw);
         }
         PauseBrush a(f,texel,light);
         a.origin(a.Chart);
         softenCorners(a,{State::left,State::top,State::width,State::height},4.2f,0x51351c);
-        softenCorners(a,{79,67,87,50},4,0x10251e);
+        softenCorners(a,State::previewBox,4,0x10251e);
         pins(a);
         inspector(a);
         f.draws.push_back(a.draw);

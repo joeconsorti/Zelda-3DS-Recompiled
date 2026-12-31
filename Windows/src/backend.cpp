@@ -6,6 +6,7 @@
 #include "recovery.hpp"
 #ifdef TERMINA_BOOT
 #include "fresh_bindings.hpp"
+#include "mm_transfers.hpp"
 #endif
 
 namespace saria::win64 {
@@ -18,6 +19,9 @@ static_assert(sizeof(void*)==8 && offsetof(Context,flags)==60 &&
               offsetof(Context,missing_target)==260);
 enum Extra : U { reverse = 64, extend, read_tls, barrier };
 Status invoke(Context* p,U kind,U a,U pc) {
+#ifdef TERMINA_BOOT
+    if(kind==fp_mem || kind==multi)return mmTransfer(*p,kind,a,pc);
+#endif
     if(kind<reverse) return phone_helper(p,kind,a,pc);
     auto& c=*p;
     U d=(a>>12)&15,n=(a>>16)&15,m=a&15;
@@ -68,19 +72,53 @@ struct Emitter {
     void imm(U x){put({0xb8}); word(x);}
     void jump(U dest){put({0xe9});to(dest);}
     #include "fast_ops.inc.hpp"
+#ifdef TERMINA_BOOT
+    #include "mm_float.inc.hpp"
+#endif
     void header() {
+#ifdef TERMINA_BOOT
+        // RSI holds the exact instruction budget, EDI the current source PC.
+        // Both are nonvolatile on Win64. Save them with RBX, keeping the
+        // 16-byte call alignment and the 32-byte home space for helpers.
+        put({0x53,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x89,0xcb,
+             0x48,0x8b,0x73,96,0xff,0xe2});
+        leave=pos();put({0x48,0x89,0x73,96,0x89,0x7b,104,
+                         0x48,0x83,0xc4,0x20,0x5f,0x5e,0x5b,0xc3});
+#else
         put({0x53,0x48,0x83,0xec,0x20,0x48,0x89,0xcb,0xff,0xe2});
         leave=pos();put({0x48,0x83,0xc4,0x20,0x5b,0xc3});
+#endif
         dynamic=pos();put({0x89,0x83});word(offsetof(Context,missing_target));
         imm(branch_request);jump(leave);
-        exhausted=pos();put({0x48,0xff,0x43,96});imm(limit);jump(leave);
+        exhausted=pos();
+#ifdef TERMINA_BOOT
+        put({0x48,0xff,0xc6}); // undo the underflow, as in the memory path
+#else
+        put({0x48,0xff,0x43,96});
+#endif
+        imm(limit);jump(leave);
         invalid=pos();imm(unsupported);jump(leave);
         common();
+#ifdef TERMINA_BOOT
+        mathHeader();
+#endif
     }
     void call(U kind, U arg, U pc) {
+#ifdef TERMINA_BOOT
+        if(kind>=coprocessor && kind<=fp_move && scalarFloat(kind,arg))return;
+#endif
         put({0x48,0x89,0xd9,0xba});word(kind);
         put({0x41,0xb8});word(arg);
         put({0x41,0xb9});word(pc);
+#ifdef TERMINA_BOOT
+        if(kind==host_call || kind==service){
+            // Host functions can enter nested guest callbacks. Publish the
+            // current budget and reload it before testing the return code.
+            put({0x48,0x89,0x73,96,0x89,0x7b,104,0xe8});to(helperAt);
+            put({0x48,0x8b,0x73,96,0x8b,0x7b,104,0x85,0xc0,0x0f,0x85});to(leave);
+            return;
+        }
+#endif
         checkedCall(helperAt);
     }
     void op(U pc, const Decision& choice,std::span<const U> text) {
@@ -159,9 +197,15 @@ struct Emitter {
         if(!arithmetic(a,pc))call(alu_shift,a,pc);
     }
     void slot(U pc, const Decision& choice, bool valid, std::span<const U> text) {
+#ifdef TERMINA_BOOT
+        put({0xbf});word(pc);
+        if(!valid){jump(invalid);return;}
+        put({0x48,0x83,0xee,1,0x0f,0x82});to(exhausted);
+#else
         put({0xc7,0x43,104});word(pc); // original PC on every return
         if(!valid){jump(invalid);return;}
         put({0x48,0x83,0x6b,96,1,0x0f,0x82});to(exhausted);
+#endif
         U condition=choice.word>>28, skip=0;
         if(condition<8){
             constexpr unsigned char mask[]={0x40,0x20,0x80,0x10};
@@ -217,6 +261,12 @@ Status Program::run(Context& c,U pc,U stop) const {
         ~Accounting(){ c.dispatched=initial-c.remaining; }
     } accounting{c,c.remaining};
     c.missing_target=0;
+#ifdef TERMINA_BOOT
+    // The host enters SDK callbacks with an explicit return sentinel. Keep
+    // their return status for the caller's stack checks, but do not report
+    // these expected exits as missing code or attempt runtime recovery.
+    const bool callback=c.r[14]==0xfffffff0;
+#endif
     bool branched=false;
     for(;;){
         if(stop && pc==stop)return ok;
@@ -227,6 +277,9 @@ Status Program::run(Context& c,U pc,U stop) const {
         U i=(pc-base)/4;
         if((pc&3) || i>=offsets.size() || offsets[i]==~0u) {
             c.missing_target=pc;
+#ifdef TERMINA_BOOT
+            if(callback && pc==0xfffffff0)return bad_target;
+#endif
             if(branched){
                 U caller=c.fault_pc;
                 U count=recoverCall(c,source,offsets,thumb);

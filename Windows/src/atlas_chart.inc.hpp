@@ -204,11 +204,16 @@
             auto pos=project(i,r);if(!r.Contains(pos))continue;
             float x=pos.X,y=pos.Y,size=sel?17:15,lift=sel?42:32;
             float half=std::min(92.f,b.face.measure(places[i].name,size)*.5f+9);
-            for(int candidate=0;candidate<8;++candidate){
+            for(int candidate=0;candidate<12;++candidate){
                 int side=i==7&&candidate==0?3:i==7&&candidate==3?0:candidate;
                 float tx=side==2?x+lift+half:side==3?x-lift-half:std::clamp(x,r.X+half+2,r.GetRight()-half-2);
                 float ty=side==0?y+lift:side==1?y-lift:y;
-                if(side>=4){tx=x+((side&1)?-1:1)*(half+9);ty=y+(side<6?1:-1)*(lift-4);}
+                // In the crowded center, let a label slide along its baseline
+                // while keeping the pin directly above or below its own text.
+                if(side>=8){
+                    tx=x+((side&1)==0?-1:1)*half*.70f;
+                    ty=y+(side<10?lift:-lift);
+                }else if(side>=4){tx=x+((side&1)?-1:1)*(half+9);ty=y+(side<6?1:-1)*(lift-4);}
                 RectF box(tx-half,ty-13,half*2,26);
                 if(box.X<r.X+1||box.Y<r.Y+1||box.GetRight()>=r.GetRight()||box.GetBottom()>=r.GetBottom())continue;
                 bool clear=true;
@@ -219,7 +224,7 @@
                 }
                 if(!clear)continue;
                 captions.push_back(box);
-                if(side>=2){
+                if(side>=2 && side<8){
                     float bx=tx+(tx>x?-half:half),by=std::clamp(y,ty-6,ty+6);
                     float d=(sel?24:active(a,i)?17:8)*k/std::hypot(bx-x,by-y);
                     float ax=x+(bx-x)*d,ay=y+(by-y)*d;
@@ -257,13 +262,14 @@
         }
         b.box(l,y-220,side,448,0xf834211a,12);b.box(l+5,y-215,side-10,438,0,9,b.Gold,1.7f);
         b.icon(0,x,y-216,1,b.Gold);
-        static const wchar_t* names[]={L"Central Termina",L"Southern Swamp",L"Snowhead",L"Romani Ranch",L"Great Bay",L"Ikana"};
+        static const wchar_t* names[]={L"Central Termina",L"Southern Termina",L"Northern Termina",L"Southwest Termina",L"Great Bay",L"Ikana"};
         b.label(place?places[focus].name:stamp?L"Pinned place":filter==2?L"No pins":L"Termina",x,y-182,23,side-25);
         b.label(place?names[places[focus].region]:L"World map",x,y-153,16,side-30,b.Gold);
         if(focus>=0){
             auto& img=*sheet->image;
-            float iw=img.GetWidth(),ih=img.GetHeight(),dx=iw*.09f,dy=dx*96/(side-36);
-            auto pt=point(focus);float u=std::clamp(pt.X*iw,dx,iw-dx),v=std::clamp(pt.Y*ih,dy,ih-dy);
+            float iw=img.GetWidth(),ih=img.GetHeight(),dx=iw*(place?places[focus].previewWidth*.5f:.09f),dy=dx*96/(side-36);
+            auto pt=place?PointF(places[focus].previewX,places[focus].previewY):point(focus);
+            float u=std::clamp(pt.X*iw,dx,iw-dx),v=std::clamp(pt.Y*ih,dy,ih-dy);
             b.g.DrawImage(&img,RectF(l+18,y-132,side-36,96),std::floor(u-dx),std::floor(v-dy),std::floor(u+dx)-std::floor(u-dx),std::floor(v+dy)-std::floor(v-dy),UnitPixel);
             b.box(l+18,y-132,side-36,96,0,0,b.Gold);
         }

@@ -26,7 +26,7 @@ java -XX:-UsePerfData -XX:ActiveProcessorCount=2 -Xmx192m -Djava.io.tmpdir="$out
     $(find "$out/classes" -name '*.class')
 "$tools/aapt2" compile --dir port/android/res -o "$out/resources.zip"
 "$tools/aapt2" link -I "$ANDROID_JAR" --manifest port/android/AndroidManifest.xml --version-code "$version" \
-    --version-name "Alpha 0.1.0" -o "$out/base.apk" "$out/resources.zip"
+    --version-name "Alpha 0.1.1" -o "$out/base.apk" "$out/resources.zip"
 python3 -B - "$out" "$session" "$installer" "$shared" <<'PY'
 from pathlib import Path
 import re,sys,zipfile,subprocess
@@ -39,6 +39,9 @@ for owner,lib in [('GameActivity',session/'libsaria_port.so'),('GameInstall',ins
     if not names(header) or names(header)!=names(symbols):raise ValueError(owner+' JNI mismatch')
     print(owner,len(names(header)),'JNI exports')
 libs=[session/'libsaria_port.so']+[installer/f for f in ('libconvert.so','libmmimport.so','libpython3.14.so')]
+sys.path.insert(0,str(Path('../../tools/renderer').resolve()))
+from archive import compiler
+libs.append(compiler())
 finder=Extensions('')
 for path in sorted(installer.glob('libpy_*.so')):
     if not finder.find_spec(path.stem[6:],None):raise ValueError(path.name)
@@ -62,13 +65,17 @@ with zipfile.ZipFile(out/'base.apk','a',zipfile.ZIP_DEFLATED) as apk:
     apk.write(out/'dex/classes.dex','classes.dex')
     for lib in libs:apk.write(lib,'lib/arm64-v8a/'+lib.name)
     apk.write(installer/'python314.zip','assets/python314.zip')
-    for name in ('termina.png','CREDITS.txt'):
-        apk.write('port/android/map/'+name,'assets/map/'+name)
+    for row in Path('verification/atlas.sha256').read_text().splitlines():
+        src=Path(row.split()[1])
+        if src.suffix=='.png':apk.write(src,'assets/map/'+src.name)
+    apk.write('port/android/map/CREDITS.txt','assets/map/CREDITS.txt')
     apk.write('vendor/dekui/externals/rocknroll-one/latin.ttf','assets/map/latin.ttf')
     apk.write('port/android/grove.webp','assets/grove.webp')
     for name in ("rocknroll-one","mm3d-imgui"):
         apk.write("vendor/dekui/externals/"+name+"/LICENSE.txt","assets/licenses/"+name+".txt")
     apk.write("../../CREDITS-Alpha.txt","assets/licenses/Credits.txt")
+    for notice in ("Runtime.txt","ImGui.txt","Compiler.txt"):
+        apk.write("../../notices/"+notice,"assets/licenses/"+notice)
     apk.write("vendor/dekui/license.txt","assets/licenses/DekUI.txt")
     for name in ('button_start','button_start_pressed','button_select','button_select_pressed','stick_main',
                  'stick_main_pressed','stick_main_range','stick_c_range','stick_c_pressed'):

@@ -10,6 +10,8 @@ import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT.parent/'tools/renderer'))
+import archive as renderer_archive
 RELEASES = {
     'OOT3D': ('Ocarina-of-Time-3D-Recompiled-159.apk',
               '1a3b49fae62b6b5b10cd891bb430400589d4a66643531cc3082472fb12c38b6f',
@@ -63,6 +65,8 @@ def stage(out, python, apks):
                     data = data.replace(expr, b'float(Decimal(2)**Decimal(max(-4., min(4., slide/(64*12)))))')
                     data += b'\nfrom decimal import Decimal\n'
                 z.writestr(entry, data)
+            renderer_archive.add(z,'mm' if game=='MM3D' else 'oot-win')
+        shutil.copyfile(renderer_archive.compiler(True),dest/'localglsl.dll')
         report=(ROOT/'src'/'session_log.py').read_text()
         version='BUILDS = '+repr(channel.versions())
         original=next(line for line in report.splitlines() if line.startswith('BUILDS = '))

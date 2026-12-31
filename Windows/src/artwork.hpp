@@ -24,8 +24,8 @@ extern "C" __declspec(dllexport) bool loadPaper(unsigned* pixels,int w,int h){
 // Mirrors the primitive snapshot in mm_atlas.hpp. The game owns all live
 // inventory data and validates all travel requests in MmAtlas::request.
 struct Atlas {
-    enum {Mode,Owls,Area,Maps,Cursor,Choice,Day,Minute,Capacity,Life,MagicMax,Magic,Fairies,Hud,Scene,Slot,Count};
-    struct Place {int region;float x,y;const wchar_t* name;const wchar_t* detail;};
+    enum {Mode,Owls,Area,Maps,Cursor,Choice,Day,Minute,Capacity,Life,MagicMax,Magic,Fairies,Hud,Scene,Slot,Restored,Count};
+    struct Place {int region;float x,y,previewX,previewY,previewWidth;const wchar_t* name;const wchar_t* detail;};
     static constexpr Place places[]={
 #include "places.inc"
     };
@@ -78,6 +78,42 @@ struct Atlas {
     }
     std::unique_ptr<Artwork> sheet;
     MapPixels mapPixels;
+    struct Patch {int bit,resource,x,y,width,height;};
+    static constexpr Patch patches[]={
+#include "map_layers.inc"
+    };
+    // The inactive pixels stay in the tile, allowing the same operation to
+    // restore winter or poison after a rewind. Never accumulate map variants.
+    std::unique_ptr<Artwork> alternate[std::size(patches)];
+    bool flipped[std::size(patches)]{};
+    bool prepareSheet(int flags){
+        if(!sheet)sheet=std::make_unique<Artwork>();
+        if(!sheet->image || sheet->image->GetWidth()!=3840 || sheet->image->GetHeight()!=2160)return false;
+        for(size_t i=0;i<std::size(patches);++i){
+            const auto& p=patches[i];
+            const bool enabled=(flags&p.bit)!=0;
+            if(flipped[i]==enabled)continue;
+            auto& tile=alternate[i];
+            if(!tile)tile=std::make_unique<Artwork>(p.resource);
+            if(!tile->image || int(tile->image->GetWidth())!=p.width || int(tile->image->GetHeight())!=p.height)return false;
+            Rect src(0,0,p.width,p.height),dst(p.x,p.y,p.width,p.height);
+            BitmapData a{},b{};
+            constexpr UINT rw=ImageLockModeRead|ImageLockModeWrite;
+            if(tile->image->LockBits(&src,rw,PixelFormat32bppARGB,&a)!=Ok)return false;
+            if(sheet->image->LockBits(&dst,rw,PixelFormat32bppARGB,&b)!=Ok){
+                tile->image->UnlockBits(&a);return false;
+            }
+            for(int y=0;y<p.height;++y){
+                auto* row=static_cast<BYTE*>(a.Scan0)+y*a.Stride;
+                std::swap_ranges(row,row+4*p.width,static_cast<BYTE*>(b.Scan0)+y*b.Stride);
+            }
+            sheet->image->UnlockBits(&b);
+            tile->image->UnlockBits(&a);
+            flipped[i]=enabled;
+            mapPixels.key[2]=0;
+        }
+        return true;
+    }
     void release(){
         if(dc){SelectObject(dc,old);DeleteObject(bitmap);DeleteDC(dc);dc=nullptr;}
     }
@@ -181,8 +217,7 @@ struct Atlas {
             if(layer && IsWindowVisible(layer))ShowWindow(layer,SW_HIDE);
             last={};held=pressed=0;activeDirection=0;down=pinching=false;return -2;
         }
-        if(data[Mode]&&!sheet)sheet=std::make_unique<Artwork>();
-        if(data[Mode]&&!sheet->image)return -2;
+        if(data[Mode]&&!prepareSheet(data[Restored]))return -2;
         if(!layer)layer=CreateWindowExW(WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW,
             L"STATIC",L"",WS_POPUP,0,0,1,1,parent,nullptr,GetModuleHandleW(nullptr),nullptr);
         if(!layer)return -2;

@@ -8,7 +8,7 @@ import subprocess
 import zipfile
 
 ROOT=Path(__file__).resolve().parents[1]
-RELEASE="Alpha 0.1.0"
+RELEASE="Alpha 0.1.1"
 SIGNER="f2e1c8e3f5d838326a7d0655f49a47ca9c741b36679c83316bb2426d7e2674e1"
 TITLES={
     'OOT3D': ('O','sariaui-android','org.saria.port','Ocarina-of-Time-3D-Recompiled','oot'),
@@ -52,7 +52,13 @@ def validate(game,apks):
     assets={'lib/arm64-v8a/libsaria_port.so':apks/generated(game)/'libsaria_port.so',
             'assets/grove.webp':android/'grove.webp'}
     if game=='MM3D':
-        assets['assets/map/termina.png']=android/'map/termina.png'
+        for line in (source(game)/'verification/atlas.sha256').read_text().splitlines():
+            digest,asset_path=line.split()
+            if asset_path.endswith('.png'):
+                asset=source(game)/asset_path
+                if hashlib.sha256(asset.read_bytes()).hexdigest()!=digest:
+                    raise ValueError(f'Unexpected map artwork: {asset_path}')
+                assets['assets/map/'+asset.name]=asset
         assets['assets/map/latin.ttf']=source(game)/'vendor/dekui/externals/rocknroll-one/latin.ttf'
     else:
         assets['assets/hyrule.jpg']=android/'hyrule.jpg'

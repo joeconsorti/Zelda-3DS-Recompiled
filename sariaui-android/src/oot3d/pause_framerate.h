@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Modified for Zelda 3DS Recompiled relative to SariaUI-v1.0.0. Project revision 2026-12-30.
 #pragma once
 #include "oot3d/pause_menu.h"
 #include "oot3d/interpolation_rate.h"

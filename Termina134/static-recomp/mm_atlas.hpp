@@ -10,7 +10,7 @@ struct MmAtlas {
     static constexpr U save=0x7751d8, manager=0x72f5bc;
     enum Mode : U { Closed, Browse, Fly, Question };
     enum Field { Screen, Owls, Region, Maps, Cursor, Choice, Day, Minute, Hearts, Life,
-                 MagicMax, Magic, Fairies, Hud, Scene, Slot, Count };
+                 MagicMax, Magic, Fairies, Hud, Scene, Slot, Restored, Count };
     using State=std::array<int,Count>;
     // Android owns the complete viewport on these screens. Never put a
     // retail map into the Vulkan queue, even before the next UI poll.
@@ -54,6 +54,18 @@ struct MmAtlas {
            m.Read(win+0x3dc)!=9)return -1;
         return int(m.Read(win+0x430).value_or(2)&3);
     }
+    // Order is the save's collect register, not the order of the map regions.
+    // The four boss exits (0x185d4c) and the scene entrance selector (0x12a878)
+    // consult the current cycle. Gyorg and Twinmold share a word in that table.
+    static U restored(const PlusMemory& m){
+        const U remains=m.Read(save+0x1f8).value_or(0);
+        if((remains&15u)==15u)return 15u;
+        const U swamp=m.Read(save+0x1264).value_or(0);
+        const U mountain=m.Read(save+0x1270).value_or(0);
+        const U coastAndCanyon=m.Read(save+0x1284).value_or(0);
+        return ((swamp&0x02) ? 1u : 0u) | ((mountain&0x8000) ? 2u : 0u) |
+               ((coastAndCanyon&0x80000000u) ? 4u : 0u) | ((coastAndCanyon&0x20) ? 8u : 0u);
+    }
     static State capture(const PlusMemory& m,bool worldPage,int hud){
         State s{};
         const U p=owner(m);
@@ -76,6 +88,7 @@ struct MmAtlas {
             // Same current-file index as ClassicSaving. Pins live in Android
             // preferences, independent of the game save and the three-day cycle.
             s[Slot]=int(m.Read(0x7887f0).value_or(~0u)&65535);
+            s[Restored]=int(restored(m));
             s[Region]=area&255;
             s[Cursor]=area>>24;
             s[Owls]=enabled(m);

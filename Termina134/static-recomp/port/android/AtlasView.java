@@ -22,7 +22,8 @@ final class AtlasView extends View {
     final InventoryArt inventory;
     private static final int INK=0xff241814, DARK=0xff170f11, GOLD=0xffe9be77, LIGHT=0xffffefd2,
         DIM=0xffc9ae91, BLUE=0xff83e6ff, MINT=0xffb8edbd;
-    private Bitmap art,statue;
+    private MapArtwork art;
+    private Bitmap statue;
     private final RectF owlBounds=new RectF(-17,-13.6f,17,13.6f);
     void setOwl(int[] pixels){
         statue=pixels!=null && pixels.length==20*16?
@@ -61,12 +62,12 @@ final class AtlasView extends View {
         refresh();
         // Decode once while the game boots, never synchronously on pause.
         new Thread(()->{
-            Bitmap image=MapArtwork.load(c.getApplicationContext());
+            MapArtwork image=MapArtwork.load(c.getApplicationContext());
             if(image!=null)post(()->setArt(image));
         },"Termina map").start();
     }
     boolean ready(){return enabled && art!=null;}
-    private void setArt(Bitmap image){
+    private void setArt(MapArtwork image){
         art=image;layoutChart();invalidate();
     }
     void refresh(){
@@ -180,7 +181,7 @@ final class AtlasView extends View {
         c.save();c.clipRect(chart);c.translate(chart.left,chart.top);
         float mw=map.width,mh=map.height;
         fill(-1);box.set(map.px(0),map.py(0),map.px(1),map.py(1));
-        c.drawBitmap(art,null,box,paint);
+        art.draw(c,null,box,paint,data[RESTORED]);
         for(int i=0;i<places.length+map.stamps;i++)if(i!=map.focus && map.visible(i))marker(c,i,false);
         if(map.visible(map.focus))marker(c,map.focus,true);
         captionCount=0;
@@ -265,13 +266,18 @@ final class AtlasView extends View {
         paint.setTypeface(body);paint.setTextSize(size);
         float half= min(92,paint.measureText(name)*.5f+9);
         RectF b=captions[captionCount];
-        for(int candidate=0;candidate<8;candidate++){
+        for(int candidate=0;candidate<12;candidate++){
             // Leave room between the southern destinations for both names.
             int side=i==7 && candidate==0?3:i==7 && candidate==3?0:candidate;
             float lift=focus?42:32;
             float tx=side==2?x+lift+half:side==3?x-lift-half:TerminaMap.clamp(x,half+2,map.width-half-2);
             float ty=side==0?y+lift:side==1?y-lift:y;
-            if(side>=4){
+            // In the crowded center, let a label slide along its baseline
+            // while keeping the pin directly above or below its own text.
+            if(side>=8){
+                tx=x+((side&1)==0?-1:1)*half*.70f;
+                ty=y+(side<10?lift:-lift);
+            }else if(side>=4){
                 tx=x+((side&1)==0?1:-1)*(half+9);
                 ty=y+(side<6?1:-1)*(lift-4);
             }
@@ -286,7 +292,7 @@ final class AtlasView extends View {
             }
             if(!clear)continue;
             captionCount++;
-            if(side>=2){
+            if(side>=2 && side<8){
                 float bx=tx+(tx>x?-half:half);
                 float by=TerminaMap.clamp(y,ty-6,ty+6);
                 float dx=bx-x,dy=by-y;
@@ -314,11 +320,12 @@ final class AtlasView extends View {
             x,y-182,23,side-25,LIGHT);
         label(c,place?regions[places[i].region]:"World map",x,y-153,16,side-30,GOLD);
         if(i>=0){
-            float u=map.x(i)*art.getWidth(),v=map.y(i)*art.getHeight();
-            float a=art.getWidth()*.09f,b=a*96/(side-36);
+            float u=(place?places[i].previewX:map.x(i))*art.getWidth();
+            float v=(place?places[i].previewY:map.y(i))*art.getHeight();
+            float a=art.getWidth()*(place?places[i].previewWidth*.5f:.09f),b=a*96/(side-36);
             u=TerminaMap.clamp(u,a,art.getWidth()-a);v=TerminaMap.clamp(v,b,art.getHeight()-b);
             Rect crop=new Rect((int)(u-a),(int)(v-b),(int)(u+a),(int)(v+b));
-            box.set(l+18,y-132,r-18,y-36);fill(-1);c.drawBitmap(art,crop,box,paint);
+            box.set(l+18,y-132,r-18,y-36);fill(-1);art.draw(c,crop,box,paint,data[RESTORED]);
             stroke(GOLD,1);c.drawRect(box,paint);
         }
         String state=map.active(i)?"Owl statue active":place&&places[i].id>=0?"Owl statue inactive":

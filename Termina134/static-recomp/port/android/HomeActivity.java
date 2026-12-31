@@ -51,7 +51,7 @@ public final class HomeActivity extends SettingsActivity {
         if(state!=null){screen=state.getInt("screen");section=state.getInt("section");}
         game=new PreparedGame(getFilesDir());
         if(GameInstall.progress==null)try{game.recover();}catch(java.io.IOException e){android.util.Log.e("MMImport","Recovery failed",e);}
-        if(!game.ready()&&game.canUpgrade()&&GameInstall.error==null)GameInstall.begin(this,null);
+        if(!GameInstall.graphicsReady&&(game.ready()||game.canUpgrade())&&GameInstall.error==null)GameInstall.begin(this,null);
         options=new Options(this);
         root=new FrameLayout(this);root.setBackgroundColor(INK);
         forest=new Grove(this,options);root.addView(forest,new FrameLayout.LayoutParams(MATCH_PARENT,MATCH_PARENT));
@@ -148,6 +148,11 @@ public final class HomeActivity extends SettingsActivity {
     }
     private void play(){
         if(opening||GameInstall.progress!=null)return;
+        if(game.ready()&&!GameInstall.graphicsReady){
+            GameInstall.begin(this,null);
+            refresh.run();
+            return;
+        }
         if(!game.ready()){
             try{
                 opening=true;

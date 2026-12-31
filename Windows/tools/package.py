@@ -25,7 +25,7 @@ def package(build, python_zip, output):
 """ if game=="MM3D" else "")
         region = 'US or European' if game == 'MM3D' else 'US'
         exe = game+'.exe'
-        names = [exe, 'play.dll','probe.dll','converter.dll','LICENSE.txt','runtime/port.zip',
+        names = [exe, 'play.dll','localglsl.dll','probe.dll','converter.dll','LICENSE.txt','runtime/port.zip',
                  'runtime/prepare.py','runtime/session_log.py',*['runtime/'+key for key in runtime]]
         if game == 'MM3D':
             names.append('runtime/plates.zip')
@@ -39,6 +39,8 @@ def package(build, python_zip, output):
         with ZipFile(out, 'x', ZIP_DEFLATED) as z:
             z.write(Path(__file__).resolve().parents[2]/"CREDITS-Alpha.txt",game+"/CREDITS.txt")
             z.write(Path(__file__).resolve().parents[1]/"fonts/NOTICES.txt",game+"/FONT-LICENSES.txt")
+            for notice in ("Runtime.txt","Windows.txt","ImGui.txt","Compiler.txt"):
+                z.write(Path(__file__).resolve().parents[2]/"notices"/notice,game+"/licenses/"+notice)
             for name in names:
                 z.write(base/name, game+'/'+name)
             z.writestr(game+'/READ-ME.txt', f'''{game} Windows x64 | {RELEASE} | Android base {android_revision(game)}

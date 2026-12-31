@@ -38,3 +38,10 @@ def run(folder, libs):
         except OSError:
             pass
         raise
+
+
+def renderer(folder, libs):
+    if not any(isinstance(f, Extensions) for f in sys.meta_path):
+        sys.meta_path.append(Extensions(libs))
+    from local_cache import ensure
+    ensure(folder,libs,'mm')

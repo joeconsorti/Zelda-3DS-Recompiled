@@ -27,7 +27,7 @@ def definitions(root):
         profile[field] = tuple(map(int,match.groups()))
         activity = activity.replace('key+"'+field+'"','"'+field+'"').replace(
             'TouchMap.default'+method+'(h>=w)',match[2])
-    for title,key,low,high,base in re.findall(r'slider\(\w+,"([^"]+)","(\w+)",(-?\d+),(-?\d+),(-?\d+)\);',activity):
+    for title,key,low,high,base in re.findall(r'(?:slider|speedChoices)\(\w+,"([^"]+)","(\w+)",(-?\d+),(-?\d+),(-?\d+)\);',activity):
         rows[key] = title,int(low),int(high),int(base)
     for key, value in re.findall(r'number\("(\w+)",(-?\d+|FOG_\w+)\)',options):
         if key in rows and rows[key][3] != int(fog.get(value,value)):

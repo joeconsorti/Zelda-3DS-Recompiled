@@ -140,13 +140,16 @@ abstract class SettingsActivity extends Activity {
             toggle(body,"Action prompts","Show A and B on the HUD when touch controls are off","actionPrompts");
             toggle(body,"Expand Aspect Ratio","Fit the world to the display in single-screen mode","expand");
             slider(body,"HD text","font",1,2,2);
-            slider(body,"Dialogue speed","textRate",0,2,0);
             slider(body,"Dialogue box size","textboxSize",80,110,80);
             toggle(body,"Dual screen","Show both displays instead of combining the menus.","dual");
             toggle(body,"Screen shortcut","Show the optional button for the original lower display","screenShortcut");
             toggle(body,"Menu motion","Animate the forest and menu transitions","motion");
         }else if(section==1){
             String key=options.layout(w,h).profile;
+            gap(body,6);
+            body.addView(action("Keyboard and mouse bindings",true,()->HardwareBindings.show(this,false)),row(MATCH_PARENT,dp(49)));
+            gap(body,6);
+            body.addView(action("Controller bindings",true,()->HardwareBindings.show(this,true)),row(MATCH_PARENT,dp(49)));
             gap(body,6);
             body.addView(action("Arrange touch controls",true,()->show(EDITOR)),row(MATCH_PARENT,dp(49)));
             gap(body,8);
@@ -177,7 +180,15 @@ abstract class SettingsActivity extends Activity {
             slider(body,"Acceleration","accel",0,1000,200);
             slider(body,"Deceleration","decel",0,1000,200);
             toggle(body,"Dialogue camera","Use Majora’s Mask style conversation framing","dialogue");
+            LinearLayout gyro=effect(body,"Direct gyro aiming","Use phone motion for first-person and zoom. Off restores native aiming.","directGyro");
+            slider(gyro,"Gyro sensitivity","gyroGain",0,300,100);
+            toggle(gyro,"Invert gyro pitch","Reverse vertical motion","gyroPitch");
+            toggle(gyro,"Invert gyro yaw","Reverse horizontal motion","gyroYaw");
+            toggle(body,"Mouse aiming","Capture an attached mouse during play","aimMouse");
+            slider(body,"Mouse sensitivity","mouseSpeed",25,300,100);
         }else if(section==4){
+            speedChoices(body,"Dialogue speed","textRate",0,2,0);
+            gap(body,16);
             body.addView(text("Use ZL and ZR for quick items I and II. Press either while selecting an item to assign it.",15,MINT,false));
             gap(body,12);
             toggle(body,"Cycle arrows","Use L and R while aiming the bow","arrows");
@@ -319,6 +330,50 @@ abstract class SettingsActivity extends Activity {
             case "farDensity":return n==0?"Auto":Math.max(17,n)+"%";
             default:return n+"%";
         }
+    }
+    // Discrete choices keep all three speeds visible, including with a gamepad.
+    void speedChoices(LinearLayout parent,String name,String key,int min,int max,int initial){
+        LinearLayout line=stack(false);
+        TextView title=text(name,16,IVORY,false);
+        title.setGravity(Gravity.START);
+        line.addView(title,new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
+        RadioGroup choices=new RadioGroup(this);
+        choices.setOrientation(LinearLayout.HORIZONTAL);
+        choices.setContentDescription(name);
+        int[] ids=new int[max-min+1];
+        for(int i=min;i<=max;++i){
+            RadioButton button=new RadioButton(this);
+            button.setId(ids[i-min]=View.generateViewId());
+            button.setButtonDrawable((Drawable)null);
+            button.setText(display(key,i));
+            button.setContentDescription(name+", "+display(key,i));
+            button.setTypeface(title.getTypeface());
+            button.setTextSize(14);
+            button.setGravity(Gravity.CENTER);
+            button.setPadding(0,0,0,0);
+            button.setMinWidth(0);
+            button.setTextColor(new ColorStateList(new int[][]{{android.R.attr.state_checked},{}},
+                new int[]{INK,IVORY}));
+            StateListDrawable fill=new StateListDrawable();
+            fill.addState(new int[]{android.R.attr.state_checked,android.R.attr.state_focused},surface(MINT,GOLD,12));
+            fill.addState(new int[]{android.R.attr.state_checked},surface(MINT,0,12));
+            fill.addState(new int[]{android.R.attr.state_focused},surface(0x44222222,GOLD,12));
+            fill.addState(new int[]{},surface(0x55000000,0x55ffffff,12));
+            button.setBackground(fill);
+            RadioGroup.LayoutParams params=new RadioGroup.LayoutParams(0,dp(48),1);
+            if(i>min)params.setMarginStart(dp(5));
+            choices.addView(button,params);
+        }
+        choices.check(ids[Math.max(min,Math.min(max,options.number(key,initial)))-min]);
+        choices.setOnCheckedChangeListener((group,id)->{
+            for(int i=0;i<ids.length;++i)if(ids[i]==id)options.set(key,min+i);
+        });
+        resetControl(parent,line,name,()->{
+            choices.check(ids[initial-min]);
+            options.reset(key);
+        });
+        parent.addView(line,row(MATCH_PARENT,WRAP_CONTENT));
+        parent.addView(choices,row(MATCH_PARENT,WRAP_CONTENT));
     }
     void slider(LinearLayout parent,String name,String key,int min,int max,int initial){
         gap(parent,12);

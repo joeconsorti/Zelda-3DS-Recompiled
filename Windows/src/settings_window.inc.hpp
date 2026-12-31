@@ -15,7 +15,8 @@ struct SettingsWindow {
     bool closed=false,leave=false;
     WORD last=0xffff;
     ULONGLONG retryPad=0;
-    enum {Section=101,Reset=120,Exit,Accept,List};
+    enum {Section=101,Reset=120,Exit,Accept,List,Bindings};
+    #include "binding_editor.inc.hpp"
     static constexpr COLORREF base=RGB(23,26,32),panel=RGB(31,35,42),line=RGB(48,54,63),
         bright=RGB(243,244,247),soft=RGB(183,191,202),muted=RGB(105,115,126),
         active=moon?RGB(69,46,67):RGB(33,65,61),
@@ -44,18 +45,20 @@ struct SettingsWindow {
     void header(HDC dc){
         fill(dc,{0,0,W,H},base);fill(dc,{0,0,rail,H},panel);
         label(dc,{px(20),0,rail,px(69)},L"Settings",heading,bright);
-        label(dc,{rail+px(20),px(4),W,px(48)},sectionNames[menu.tab],heading,bright);
+        label(dc,{rail+px(20),px(4),W,px(48)},editing?(padPage?L"Controller bindings":L"Keyboard and mouse bindings"):sectionNames[menu.tab],heading,bright);
         const wchar_t* hint=L"";
         switch(menu.tab){
         case 0:hint=L"Open an effect to adjust its settings.";break;
-        case 1:hint=menu.prefs[k_arrowMove]?L"Arrows  Move    •    WASD  D-pad    •    F1  Mouse look    •    L3 + R3  Settings":
-            L"WASD  Move    •    1–4  Items    •    F1  Mouse look    •    L3 + R3  Settings";break;
+        case 1:hint=L"Edit bindings below or press B.    F1  Mouse look    •    L3 + R3  Settings";break;
         case 2:hint=L"Adjust game audio and effects.";break;
         case 3:hint=L"Adjust the camera and aiming response.";break;
         case 4:hint=moon?L"ZR + X or Y   Quick items     •     ZR + A   Instrument     •     ZL   Pictograph Box":
             L"Use ZL or ZR in the inventory to assign a quick item.";break;
         case 5:hint=L"Customize difficulty and recovery.";break;
         }
+        if(editing)hint=waiting?L"Press the new input. Esc cancels. An assigned input swaps actions.":
+            padPage?L"A to change  •  LB / RB to switch  •  Left stick moves  •  Right stick aims":
+            L"Click an action, then press a key or mouse button. Tab switches device.";
         label(dc,{rail+px(20),px(40),W-px(12),px(66)},hint,small,soft);
         fill(dc,{px(19),H-px(201),rail-px(19),H-px(201)+1},line);
         auto shortcut=[&](int offset,const wchar_t* key,const wchar_t* action){
@@ -70,6 +73,18 @@ struct SettingsWindow {
         label(dc,{px(20),H-px(61),rail,H-px(35)},game,bold,highlight);
         label(dc,{px(20),H-px(38),rail,H-px(16)},L"RECOMPILED",small,soft);
         fill(dc,{rail,H-px(65),W,H-px(65)+1},line);
+    }
+    RECT speedRect(int w,int h,int i)const{
+        const int x=w-px(256)+i*px(81);
+        return {x,px(8),x+px(76),h-px(8)};
+    }
+    int speedAt(int x)const{
+        RECT client{};GetClientRect(list,&client);
+        for(int i=0;i<3;++i){
+            auto r=speedRect(client.right,row,i);
+            if(x>=r.left && x<r.right)return i;
+        }
+        return -1;
     }
     bool range(int key)const{return rows[key].high-rows[key].low>6;}
     void draw(const DRAWITEMSTRUCT& o){
@@ -89,6 +104,17 @@ struct SettingsWindow {
             label(dc,{section?px(14):0,0,w,h},title,bold,primary?base:current?highlight:bright,section?DT_LEFT:DT_CENTER);
             if(o.itemState&ODS_FOCUS){InflateRect(&area,-3,-3);DrawFocusRect(dc,&area);}
         }else{
+            if(editing){
+                int i=int(o.itemID);if(i<0||i>=actions())return;
+                wchar_t title[96]{};SendMessageW(list,LB_GETTEXT,i,(LPARAM)title);
+                auto name=BindingMap::display(padPage,menu.prefs.binding(padPage,i));
+                fill(dc,area,base);
+                roundBox(dc,{0,1,w-px(3),h-2},o.itemState&ODS_SELECTED?active:panel);
+                label(dc,{px(19),0,w*3/5,h},title,bold,bright);
+                label(dc,{w*3/5,0,w-px(20),h},waiting&&i==selectedAction?L"Listening…":name.c_str(),bold,highlight,DT_RIGHT);
+                BitBlt(o.hDC,o.rcItem.left,o.rcItem.top,w,h,dc,0,0,SRCCOPY);
+                return;
+            }
             if(o.itemID>=menu.order.size())return;
             const int key=menu.order[o.itemID],v=menu.prefs.v[key];
             const auto& c=menu.item(key);
@@ -106,11 +132,17 @@ struct SettingsWindow {
                 auto pen=CreatePen(PS_SOLID,px(2),highlight);
                 auto old=SelectObject(dc,pen);Polyline(dc,a,3);SelectObject(dc,old);DeleteObject(pen);
             }
-            int right=w-px(18),limit=right-px(r.high==1?58:range(key)?214:175);
+            int right=w-px(18),limit=right-px(key==k_textRate?248:r.high==1?58:range(key)?214:175);
             bool hint=c.hint&&*c.hint;
             label(dc,{left,0,limit,hint?mid+px(4):h},c.title,bold,bright);
             if(hint)label(dc,{left,mid-px(5),limit,h-px(2)},c.hint,small,soft);
-            if(r.high==1){
+            if(key==k_textRate){
+                for(int i=0;i<3;++i){
+                    auto cell=speedRect(w,h,i);
+                    roundBox(dc,cell,i==v?highlight:line,8);
+                    label(dc,cell,Menu::speedName(i),bold,i==v?base:bright,DT_CENTER);
+                }
+            }else if(r.high==1){
                 bool on=v!=0;
                 int x=right-px(38),radius=px(7),cx=on?right-px(10):x+px(10);
                 roundBox(dc,{x,mid-px(10),right,mid+px(10)},on?highlight:muted,10);
@@ -146,7 +178,9 @@ struct SettingsWindow {
         SetFocus(list);
     }
     void section(int tab){
+        if(editing)editBindings(false);
         menu.section(tab);refresh(false);
+        ShowWindow(GetDlgItem(window,Bindings),menu.tab==1?SW_SHOW:SW_HIDE);
         RedrawWindow(window,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN);
     }
     void changed(){
@@ -192,7 +226,7 @@ struct SettingsWindow {
     }
     int hit(LPARAM pos){
         auto index=SendMessageW(list,LB_ITEMFROMPOINT,0,pos);
-        if(HIWORD(index)||LOWORD(index)>=menu.order.size())return -1;
+        if(HIWORD(index)||LOWORD(index)>=(editing?actions():menu.order.size()))return -1;
         RECT r{};SendMessageW(list,LB_GETITEMRECT,LOWORD(index),(LPARAM)&r);
         return PtInRect(&r,{GET_X_LPARAM(pos),GET_Y_LPARAM(pos)})?LOWORD(index):-1;
     }
@@ -202,12 +236,14 @@ struct SettingsWindow {
         if(msg==WM_LBUTTONDOWN||msg==WM_LBUTTONDBLCLK){
             int n=a.hit(v);if(n<0)return 0;
             SetFocus(h);SendMessageW(h,LB_SETCURSEL,n,0);
+            if(a.editing){a.beginCapture(n);return 0;}
             int i=a.menu.selection=a.menu.order[n];
             RECT rc{};GetClientRect(h,&rc);int x=GET_X_LPARAM(v);
             if(a.range(i)&&x>=rc.right-a.px(225)&&x<rc.right-a.px(78)){
                 a.drag=i;a.slide(x);
             }else{
-                a.pressed=n;a.part=a.menu.item(i).group&&x<rc.right-a.px(75);
+                a.pressed=n;
+                a.part=i==k_textRate?a.speedAt(x):int(a.menu.item(i).group&&x<rc.right-a.px(75));
             }
             SetCapture(h);return 0;
         }
@@ -217,7 +253,12 @@ struct SettingsWindow {
             if(a.drag>=0)a.slide(GET_X_LPARAM(v));
             if(GetCapture()==h)ReleaseCapture();
             if(n>=0&&n==a.hit(v)){
-                if(expand)a.expand();else a.choices();
+                if(a.menu.order[n]==k_textRate && expand>=0){
+                    if(a.speedAt(GET_X_LPARAM(v))==expand){
+                        a.menu.prefs.v[k_textRate]=expand;
+                        a.changed();
+                    }
+                }else if(expand>0)a.expand();else a.choices();
             }
             return 0;
         }
@@ -231,9 +272,16 @@ struct SettingsWindow {
         leave=exit;closed=true;
     }
     void reset(){
+        if(editing){
+            auto& row=menu.prefs.mapping.custom[padPage];
+            std::fill(std::begin(row),std::end(row),0);
+            bindInput(0);return;
+        }
         menu.reset(menu.selection);InvalidateRect(list,nullptr,FALSE);InvalidateRect(window,nullptr,FALSE);SetFocus(list);
     }
     bool key(int k){
+        if(editing&&bindingKey(k))return true;
+        if(!editing && menu.tab==1 && k=='B'){editBindings(true);return true;}
         if(k==VK_ESCAPE||k==VK_F2){finish(false);return true;}
         if(drag>=0 || pressed>=0)return true;
         if(k==VK_TAB){section(menu.tab+((GetKeyState(VK_SHIFT)&0x8000)?-1:1));return true;}
@@ -256,6 +304,8 @@ struct SettingsWindow {
         XINPUT_STATE state{};
         if(XInputGetState(0,&state)!=ERROR_SUCCESS){retryPad=GetTickCount64()+500;last=0;return;}
         WORD now=state.Gamepad.wButtons,down=now&~last;last=now;
+        if(editing){padCapture(state.Gamepad);return;}
+        if(menu.tab==1 && (down&XINPUT_GAMEPAD_Y)){editBindings(true,true);return;}
         if(down&XINPUT_GAMEPAD_B){finish(false);return;}
         if(down&XINPUT_GAMEPAD_RIGHT_SHOULDER)section(menu.tab+1);
         if(down&XINPUT_GAMEPAD_LEFT_SHOULDER)section(menu.tab-1);
@@ -291,8 +341,10 @@ struct SettingsWindow {
             int id=LOWORD(k);
             if(id==List&&HIWORD(k)==LBN_SELCHANGE){
                 int n=int(SendMessageW(p->list,LB_GETCURSEL,0,0));
-                if(n>=0&&size_t(n)<p->menu.order.size())p->menu.selection=p->menu.order[n];
+                if(!p->editing&&n>=0&&size_t(n)<p->menu.order.size())p->menu.selection=p->menu.order[n];
             }else if(id>=Section&&id<Section+Sections)p->section(id-Section);
+            else if(id==Bindings)p->editBindings(true,p->editing&&!p->padPage);
+            else if(id==Accept&&p->editing)p->editBindings(false);
             else if(id==Reset)p->reset();
             else if(id==Accept||id==Exit)p->finish(id==Exit);
             return 0;}
@@ -338,6 +390,7 @@ struct SettingsWindow {
             CreateWindowW(L"BUTTON",text,WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,x,y,width,height,h,HMENU(INT_PTR(id)),wc.hInstance,nullptr);
         };
         for(int i=0;i<Sections;i++)button(Section+i,sectionNames[i],px(9),px(72+45*i),rail-px(18),px(40));
+        button(Bindings,L"Edit bindings",rail+px(159),H-px(50),px(141),px(35));
         button(Reset,L"Reset selected",rail+px(16),H-px(50),px(136),px(35));
         if(menu.inGame)button(Exit,L"Leave game",W-px(252),H-px(50),px(122),px(35));
         button(Accept,L"Done",W-px(118),H-px(50),px(102),px(35));
@@ -355,6 +408,8 @@ struct SettingsWindow {
             if(GetMessageW(&m,nullptr,0,0)<=0){PostQuitMessage(int(m.wParam));break;}
             if(m.hwnd==h||IsChild(h,m.hwnd)){
                 if(ignoreContact(m.message,m.wParam))continue;
+                if(bindingMouse(m.message,m.wParam))continue;
+                if(waiting&&m.message==WM_SYSKEYDOWN&&m.wParam==VK_MENU){bindingKey(VK_MENU);continue;}
                 if(m.message==WM_KEYDOWN){
                     if((m.lParam&(1<<30)) && (m.wParam==VK_F2 || m.wParam==VK_ESCAPE ||
                         m.wParam==VK_RETURN || m.wParam==VK_SPACE))continue;

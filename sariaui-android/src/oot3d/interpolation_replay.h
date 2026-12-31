@@ -1,3 +1,4 @@
+// Modified for Zelda 3DS Recompiled relative to SariaUI-v1.0.0. Project revision 2026-12-30.
 // Emulator-side replay adapted from DekUI. No guest patch implementation is used.
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once

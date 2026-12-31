@@ -96,9 +96,13 @@ struct MmScene {
         return true;
     }
     void begin(Frame& frame){
+#ifdef ZELDA_LOCAL_RENDERER
+        const auto& lut=zelda::renderer::lighting;
+#else
         static constexpr U lut[]={
 #include "mm_curves.inc"
         };
+#endif
         fog.last=0;
         sampledView=false;
         frame.clear();frame.glowRequested=false;

@@ -90,15 +90,14 @@ else:
  s=change(s,'pitch=AdvancePitch(pitch,pitch_velocity,speed*.5f);','pitch=AdvancePitch(pitch,pitch_velocity,speed*.5f);\n        }')
  put('../oot3d/orbit_camera.h','#include "mouse.h"\n'+s)
 
-# These 100 us resource-loader yields accounted for thousands of full Windows
-# timer ticks. Skip just the timed wait at known MM loader calls. Keep actual
-# waits (including VBlank, event signals and other SDK callers) untouched.
+# The verified MM executable issues short SDK yields from the asset loader
+# and twice per frame after a synchronous update in Clock Town. In the latter
+# case the SDK tail-calls Sleep at 0x199734, retaining the loop's return PC.
+# A Windows condition-variable timeout can consume a full timer tick per call.
 if unit=='fresh.cpp':
- put('port/device_request.hpp',change(get('port/device_request.hpp'),'events.delay(ns);','''const U lr=r[14];
-            const bool loading=lr==0x1f1c70 || lr==0x1f1c8c || lr==0x1f1ca8 ||
-                lr==0x1f1cc4 || lr==0x1f1ce0 || lr==0x1f1dec || lr==0x1f1e44 ||
-                lr==0x1407ac || lr==0x5e1d90;
-            if(ns==100000 && loading)std::this_thread::yield();
+ put('port/device_request.hpp','#include "mm_waits.hpp"\n'+change(
+     get('port/device_request.hpp'),'events.delay(ns);',
+     '''if(desktop::mmSdkYield(r[14],ns))std::this_thread::yield();
             else events.delay(ns);'''))
 
 cpp='port/render/device.cpp'
@@ -110,8 +109,9 @@ header=change(header,'#include "pipeline_store.hpp"','''#include "pipeline_store
 extern "C" VkResult winPipeline(VkDevice,VkPipelineCache,VkGraphicsPipelineCreateInfo,VkPipeline*,const char*,uint32_t);''')
 if unit!='fresh.cpp':
  header=change(header,'namespace saria::port {','''namespace saria::port {
-#include "scene_groups.inc"
-inline constexpr U pcSets=2+std::size(pcShader);''')
+inline const auto& pcGroup=zelda::renderer::groups;
+inline const auto& pcShader=zelda::renderer::desktop;
+inline constexpr U pcSets=2+zelda::renderer::profile::desktop;''')
  header=header.replace('SceneModes+2*materialCount','SceneModes+pcSets*materialCount')
  body=body.replace('2*materialCount','pcSets*materialCount')
  body=change(body,'    return d.mode;\n}', '''    if(d.params.flags&materialFlag){

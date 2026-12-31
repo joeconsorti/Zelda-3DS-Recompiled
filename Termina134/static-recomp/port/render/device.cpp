@@ -284,7 +284,7 @@ bool Device::targets([[maybe_unused]] void* window){
         sc.minImageCount=std::max(2u,caps.minImageCount);
         if(caps.maxImageCount)sc.minImageCount=std::min(sc.minImageCount,caps.maxImageCount);
         sc.imageArrayLayers=1;sc.imageUsage=VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-#if __has_include("mm_curves.inc")
+#if defined(ZELDA_LOCAL_RENDERER) || __has_include("mm_curves.inc")
         feedbackCopy=(caps.supportedUsageFlags&VK_IMAGE_USAGE_TRANSFER_SRC_BIT)!=0;
         if(feedbackCopy)sc.imageUsage|=VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 #endif
@@ -500,7 +500,7 @@ bool Device::setup(){
     VkDescriptorSetLayoutBinding bindings[]={
         {0,VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,1,VK_SHADER_STAGE_FRAGMENT_BIT|VK_SHADER_STAGE_VERTEX_BIT,nullptr},
         {1,type,1,VK_SHADER_STAGE_FRAGMENT_BIT,nullptr},
-#if __has_include("mm_curves.inc")
+#if defined(ZELDA_LOCAL_RENDERER) || __has_include("mm_curves.inc")
         {2,type,1,VK_SHADER_STAGE_FRAGMENT_BIT,nullptr},
 #endif
     };
@@ -523,7 +523,7 @@ bool Device::setup(){
         writes[i].descriptorCount=1;writes[i].descriptorType=bindings[i].descriptorType;
     }
     writes[0].pBufferInfo=&storage;writes[1].pImageInfo=&image;
-#if __has_include("mm_curves.inc")
+#if defined(ZELDA_LOCAL_RENDERER) || __has_include("mm_curves.inc")
     if(!initFeedback())return false;
     VkDescriptorImageInfo history{linear,feedbackView,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     writes[2].pImageInfo=&history;
@@ -538,10 +538,14 @@ bool Device::setup(){
 // Called only for validated indexed draws. Keep every alpha or border
 // discard and every additional image on the general shader.
 static U pipelineIndex(const Frame& frame,const Draw& d){
-#if __has_include("simple_materials.inc")
+#if defined(ZELDA_LOCAL_RENDERER) || __has_include("simple_materials.inc")
+#ifdef ZELDA_LOCAL_RENDERER
+    const auto& simple=zelda::renderer::simple;
+#else
     static constexpr bool simple[]={
 #include "simple_materials.inc"
     };
+#endif
     if((d.params.flags&materialFlag) && ((d.sampling>>8)&3)!=3 && ((d.sampling>>10)&3)!=3){
         auto* m=frame.pixels.data()+materialAt(d.params.flags);
         if(m[0]<std::size(simple) && simple[m[0]] && m[1]==7 && !(m[2]&1) &&
@@ -551,13 +555,17 @@ static U pipelineIndex(const Frame& frame,const Draw& d){
 #else
     (void)frame;
 #endif
-#if __has_include("material_routes.inc")
+#if defined(ZELDA_LOCAL_RENDERER) || __has_include("material_routes.inc")
     if(d.params.flags&materialFlag){
+#ifdef ZELDA_LOCAL_RENDERER
+        const auto& routes=zelda::renderer::routes;
+#else
         struct Route {U limit,next;};
         static constexpr Route routes[]={
 #include "material_routes.inc"
         };
         static_assert(std::size(routes)==materialCount);
+#endif
         const U program=frame.pixels[materialAt(d.params.flags)];
         U slot=d.mode-SceneModes;
         while(program>routes[slot].limit)slot=routes[slot].next;
@@ -1863,7 +1871,7 @@ bool Device::attachSurface(void* window){
     if(!surfaceResult(vkGetPhysicalDeviceSurfaceSupportKHR(gpu,family,surface,&supported)))return false;
     if(!supported || !targets(window) || (effects && !createLayers()))return false;
     if(effects)updateLayerBindings();
-#if __has_include("mm_curves.inc")
+#if defined(ZELDA_LOCAL_RENDERER) || __has_include("mm_curves.inc")
     // detachSurface waited for all queued reads before retiring this binding.
     if(!initFeedback())return false;
     VkDescriptorImageInfo history{linear,feedbackView,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};

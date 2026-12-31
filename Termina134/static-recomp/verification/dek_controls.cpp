@@ -23,6 +23,25 @@ int main(){
     c.r[0]=pad;step(a::LookInputX);assert(std::bit_cast<float>(c.fp[0])==109.f);
     m.Write(pad+0x40,std::bit_cast<U>(-119.f));step(a::LookInputX);
     assert(std::bit_cast<float>(c.fp[0])==-119.f);
+    // Simulate an untouched native C-stick record while the host is aiming.
+    m.Write(pad+0x40,0);m.Write(pad+8,0);
+    controls.sample(1,0);c.r[0]=pad;c.r[1]=pad;
+    step(a::LookInputX);assert(std::bit_cast<float>(c.fp[0])==156.f);
+    step(a::ZoomInputX);assert(std::bit_cast<float>(c.fp[0])==156.f);
+    step(a::ZoomStickIdle);assert(!c.r[0]);
+    controls.sample(0,-1);c.r[0]=pad;
+    step(a::LookInputY);assert(std::bit_cast<float>(c.fp[0])==156.f);
+    step(a::ZoomInputY);assert(std::bit_cast<float>(c.fp[0])==156.f);
+    controls.sample(0,0);step(a::LookInputX);assert(c.fp[0]==0);
+    step(a::LookStickIdle);assert(c.r[0]);
+    a::mouse_enabled=true;a::mouse.Capture(true);
+    c.r[4]=player;c.r[0]=c.r[1]=0;
+    step(a::StickPitch);step(a::StickYaw);
+    a::mouse.Move(12,-6);
+    step(a::StickPitch);assert(int(c.r[0])<0);
+    step(a::StickYaw);assert(int(c.r[0])<0);
+    step(a::StickPitch);step(a::StickYaw);assert(c.r[0]==0);
+    a::mouse.Capture(false);a::mouse_enabled=false;
     a::sensitivity=2.f;step(a::PitchGain);assert(std::bit_cast<float>(c.fp[1])==1450.f);
     m.Write(0x72f5c0,root);m.Write(root+0x16c,play);m.Write(play+0x13c,0x402);
     m.Write(play+0x20dc,player);m.Write(play+0x408+0xa0,play);m.Write(play+0x408+0xa4,player);

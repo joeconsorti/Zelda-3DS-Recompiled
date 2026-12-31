@@ -25,7 +25,14 @@ bool sessionMenuHold(Platform& p){
     }
     return static_cast<Boot&>(p).pause.present(PlusMemory{p.ram},p.frame);
 }
-void trimSession(Platform& p){static_cast<Boot&>(p).graphics.scene.trim();}
+void trimSession(Platform& p){
+    auto& graphics=static_cast<Boot&>(p).graphics;
+    graphics.scene.trim();
+#ifdef _WIN32
+    graphics.ui.livePixels.clear();
+    graphics.sprites.livePixels.clear();
+#endif
+}
 LiveSession openSession(const char* files,VerifyInput verify,void* user){
     if(!files || !*files || !verify)return {};
     try{
@@ -72,6 +79,7 @@ LiveSession openSession(const char* files,VerifyInput verify,void* user){
 }
 void sessionOrbit(Platform& p,bool enabled,float x,float y){
     auto& cam=static_cast<Boot&>(p).camera;
+    static_cast<Boot&>(p).dek.aim.sample(x,y);
     cam.orbitEnabled=enabled;
     cam.secondary=enabled?padSample(0,x,y):0;
 }

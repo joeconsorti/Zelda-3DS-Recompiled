@@ -120,11 +120,11 @@ struct Sensors {
         if(!devices[0])devices[0]=activate(ASENSOR_TYPE_GYROSCOPE);
         devices[1]=activate(ASENSOR_TYPE_ACCELEROMETER);
     }
-    void drain(Motion& motion,int rotation) {
+    void drain(Motion& motion,GyroAim& gyro,int rotation) {
         if(!queue)return;
         if(axes!=rotation){
             if(axes!=-1)boundary();
-            motion.reset();
+            motion.reset();gyro={};
             axes=rotation;
         }
         ASensorEvent events[32];
@@ -136,6 +136,15 @@ struct Sensors {
             if(rotation==1){x=-e.data[1];y=e.data[0];}
             else if(rotation==2){x=-x;y=-y;}
             else if(rotation==3){x=e.data[1];y=-e.data[0];}
+            if(GyroAim::gain.load()>=0){
+                if(e.type==ASENSOR_TYPE_ACCELEROMETER)gyro.gravity(x,y,e.data[2]);
+                else{
+                    if(e.type==ASENSOR_TYPE_GYROSCOPE)gyro.rate(x,y,e.data[2],e.timestamp);
+                    else gyro.rotation(x,y,e.data[2],e.data[3],e.timestamp);
+                    motion.rotate(0,0,0,1,e.timestamp);
+                    continue; // Keep the native motion reader from applying the same turn again.
+                }
+            }
             if(e.type==ASENSOR_TYPE_GAME_ROTATION_VECTOR || e.type==ASENSOR_TYPE_ROTATION_VECTOR)
                 motion.rotate(x,y,e.data[2],e.data[3],e.timestamp);
             if(e.type==ASENSOR_TYPE_GYROSCOPE)motion.gyroscope(x,y,e.data[2],e.timestamp);
@@ -257,7 +266,7 @@ struct Session : WindowPresenter {
             if(app.cancelled)return false;
             lock.unlock();
             session.sensors->enable(true);
-            app.motion.reset();
+            app.motion.reset();app.gyro={};AimInput::clear();
             app.audio.pause(false);
             app.epoch+=Platform::Clock::now()-at;
         }
@@ -265,7 +274,7 @@ struct Session : WindowPresenter {
         if(app.inputReady){
             const auto now=Platform::Clock::now();
             if(now>=session.next){
-                session.sensors->drain(app.motion,session.rotation);
+                session.sensors->drain(app.motion,app.gyro,session.rotation);
                 session.next=now+std::chrono::milliseconds(4);
             }
         }
@@ -638,6 +647,26 @@ API JNIEXPORT void JNICALL Java_org_saria_port_GameActivity_trim(JNIEnv*,jclass,
     {std::lock_guard lock(s->mutex);s->trimRequested=true;}
     s->app.events.interrupt();
     s->wake.notify_one();
+}
+API JNIEXPORT void JNICALL Java_org_saria_port_GameActivity_aimOptions(
+    JNIEnv*,jclass,jint sensitivity,jint gain,jint invert){
+    AimInput::sensitivity=std::clamp(int(sensitivity),25,300);
+    GyroAim::gain=std::clamp(int(gain),-1,300);
+    GyroAim::invert=unsigned(invert)&3;
+}
+API JNIEXPORT void JNICALL Java_org_saria_port_GameActivity_mouseAim(
+    JNIEnv*,jclass,jboolean captured,jfloat x,jfloat y){
+    if(!captured || (!x&&!y))AimInput::clear();
+    else AimInput::move(x,y);
+}
+API JNIEXPORT void JNICALL Java_org_saria_port_GameActivity_hardwareLabels(
+    JNIEnv* env,jclass,jboolean pad,jbyteArray text){
+    using namespace saria::port::ItemRings;
+    Captions value{};
+    if(!text || env->GetArrayLength(text)!=sizeof(value))return;
+    env->GetByteArrayRegion(text,0,sizeof(value),reinterpret_cast<jbyte*>(value.data()));
+    const auto mode=pad?Bindings::Pad:Bindings::Keyboard;
+    setLabels(mode,value);bindings=mode;
 }
 API JNIEXPORT void JNICALL Java_org_saria_port_GameActivity_orbit(
     JNIEnv*,jclass,jfloat x,jfloat y){

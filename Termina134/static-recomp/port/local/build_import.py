@@ -18,6 +18,9 @@ with zipfile.ZipFile(out/'python314.zip','w',zipfile.ZIP_STORED) as archive:
               *[root/(n+'.py') for n in ('cartridge','prepare_assets','mm_geometry','mm_materials','mm_meadow')],
               *[port/(n+'.py') for n in ('materials','sound','sequences','joker_groups','joker_streams')]]:
         archive.write(f,f.name)
+    sys.path.insert(0,str(root.parents[1]/'tools/renderer'))
+    from archive import add
+    add(archive,'mm')
     image=(compiled/'initial.bin').read_bytes()
     text=(compiled/'text.bin').read_bytes()
     if hashlib.sha256(image).hexdigest()!='6eec27b1827eab2c87744ac38066d569ffe6fe75790b1eb3300bd91f5099038d' or hashlib.sha256(text).hexdigest()!='dd7371468003becf50d0128c5381452af0ae83550a7875ff794efbb442820103':

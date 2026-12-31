@@ -136,6 +136,9 @@ struct Desktop {
     std::unique_ptr<Device> gpu;
     Screen screen;
     FrameTimer gameTimer;
+#ifdef TERMINA_BOOT
+    desktop::MmCadence cadence;
+#endif
     bool test{},skipGpu{},benchmark{};
     std::chrono::steady_clock::time_point benchmarkStart;
     std::vector<long long> frameTimes;
@@ -251,6 +254,39 @@ struct Desktop {
         if(timerActive)timeEndPeriod(1);
     }
     void configure(Platform& app){
+        using Labels=ItemRings::Bindings;
+        for(bool pad:{false,true}){
+            ItemRings::Captions text{};
+            constexpr int actions[]={12,10,11,13,0,1};
+            auto key=[&](int i){
+                int k=options.binding(pad,i);
+                if(pad){
+                    const char* labels[]={"A","B","SEL","ST","DR","DL","DU","DD","RB","LB","X","Y","LT","RT","R3"};
+                    for(int n=0;n<15;++n)if(k==desktop::BindingMap::pads[n])return std::string(labels[n]);
+                    return std::string("L3");
+                }
+                if(k==VK_LBUTTON)return std::string("LMB");
+                if(k==VK_RBUTTON)return std::string("RMB");
+                if(k==VK_MBUTTON)return std::string("MMB");
+                if(k==VK_XBUTTON1||k==VK_XBUTTON2)return std::string(k==VK_XBUTTON1?"M4":"M5");
+                if(k==VK_OEM_3)return std::string("GRV");
+                std::string out;
+                for(auto c:desktop::BindingMap::display(false,k)){
+                    if(c>='a'&&c<='z')c-=32;
+                    if((c>='A'&&c<='Z')||(c>='0'&&c<='9'))out+=char(c);
+                    if(out.size()==4)break;
+                }
+                return out.empty()?"K"+std::to_string(k):out;
+            };
+            for(int i=0;i<6;++i){
+                int n=actions[i];
+                if(!pad&&i==5 && !options.mapping.custom[0][1])n=21;
+                auto label=pad&&desktop::moon&&(i==0||i==3)?key(13)+"+"+key(i==0?10:11):key(n);
+                std::snprintf(text[i].data(),8,"%.6s",label.c_str());
+            }
+            ItemRings::setLabels(pad?Labels::Pad:Labels::Keyboard,text);
+            ItemRings::setLabels(pad?Labels::ShoulderSwap:Labels::MouseSwapped,text);
+        }
         using namespace desktop;
         desktopTuning(app,options);
         if(window){
@@ -387,8 +423,16 @@ struct Desktop {
         if(window)app.waitDisplay=[](Platform& p){
             constexpr auto tick=std::chrono::nanoseconds(16666667);
             auto now=Platform::Clock::now();
+#ifdef TERMINA_BOOT
+            auto& cadence=static_cast<Desktop*>(p.owner)->cadence;
+            p.nextDisplay=cadence.deadline(p.nextDisplay,now,tick);
+#else
             if(now>p.nextDisplay+tick)p.nextDisplay=now;
+#endif
             static_cast<Desktop*>(p.owner)->gameTimer.until(p.nextDisplay);
+#ifdef TERMINA_BOOT
+            beat.timing.waited(Platform::Clock::now()-now);
+#endif
             p.nextDisplay+=tick;
             return !p.cancelled;
         };
@@ -444,9 +488,15 @@ struct Desktop {
             beat.stage="game-loop";
         }
         if(actionBar>=0)toolbar(app);
-        if(drawer && window){captureMouse(false);settings(app);}
+        if(drawer && window){
+#ifdef TERMINA_BOOT
+            beat.timing.reset();
+#endif
+            captureMouse(false);settings(app);
+        }
         if(window && IsIconic(window)){
 #ifdef TERMINA_BOOT
+            beat.timing.reset();
             sensors.pause();
 #endif
             sound.suspend(true);screen.sleeping=true;
@@ -480,24 +530,6 @@ struct Desktop {
             if(k==VK_UP)return bool(scripted&64);
             return k=='W' && moves && frames>=695 && frames<732;
         };
-        const bool arrows=options[desktop::k_arrowMove];
-        U b=0;float x=key(arrows?VK_RIGHT:'D')-key(arrows?VK_LEFT:'A'),
-                  y=key(arrows?VK_DOWN:'S')-key(arrows?VK_UP:'W'),rx=0,ry=0;
-        const int keys[]={'E','Q',VK_OEM_3,VK_ESCAPE,arrows?'D':VK_RIGHT,arrows?'A':VK_LEFT,
-                          arrows?'W':VK_UP,arrows?'S':VK_DOWN,VK_SHIFT,playing&&options[desktop::k_jump]?VK_LMENU:VK_SPACE,'2','3','1','4'};
-        for(unsigned i=0;i<14;i++)if(key(keys[i]))b|=1u<<i;
-        if(playing&&options[desktop::k_jump]&&key(VK_SPACE))b|=1024;
-        if(key(VK_RETURN))b|=1;
-        // Headless pad fixtures may also navigate to other pause tabs.
-        if(script)b|=scripted&0x3fffu;
-#ifdef TERMINA_BOOT
-        if(key('1'))b=(b&~4096u)|0x2400;
-        if(key('4'))b|=0x2800;
-        if(key('C'))b|=4096;
-        if(key(VK_CONTROL))b|=8192;
-#endif
-        if(key(VK_TAB))b|=0x40000;
-        if(key(VK_BACK))b|=2;
         POINT mouse{};
         const bool inside=overClient(mouse)||locked;
         if(!inside)dx=dy=0;
@@ -510,11 +542,27 @@ struct Desktop {
         U page=menuPage();
         mapPointer=page||hyrule::displayed.load();
 #endif
-        if(inside&&cameraMode&&!mapPointer){
-            const bool swap=options[desktop::k_mouseSwap];
-            if(key(swap?VK_RBUTTON:VK_LBUTTON))b|=2;
-            if(key(swap?VK_LBUTTON:VK_RBUTTON))b|=512;
-        }
+        auto pressed=[&](int i){
+            int code=script?desktop::BindingMap::keys[i]:options.binding(false,i);
+            if(code<=VK_XBUTTON2 && (!inside||!cameraMode||mapPointer))return false;
+            return key(code);
+        };
+        U b=0;
+        float x=int(pressed(14))-int(pressed(15)),y=int(pressed(17))-int(pressed(16)),rx=0,ry=0;
+        for(int i=0;i<14;i++)if(pressed(i))b|=1u<<i;
+        const bool manual=playing&&options[desktop::k_jump]&&pressed(23);
+        if(manual)b|=1024;
+        if(pressed(19))b|=1;
+        if(pressed(20)||pressed(21))b|=2;
+        if(pressed(22))b|=512;
+#ifdef TERMINA_BOOT
+        if(pressed(12))b=(b&~4096u)|0x2400;
+        if(pressed(13))b=(b&~8192u)|0x2800;
+        if(pressed(24))b|=4096;
+        if(pressed(25))b|=8192;
+#endif
+        if(pressed(18))b|=0x40000;
+        if(script)b|=scripted&0x3fffu;
         XINPUT_STATE s{};
         const auto now=GetTickCount64();
         const bool connected=active && now>=nextPadCheck && XInputGetState(0,&s)==ERROR_SUCCESS;
@@ -539,15 +587,11 @@ struct Desktop {
             if(both&&!padCombo)drawer=true;
             padCombo=both;
             if(both)pad.wButtons&=~combo;
-            const WORD codes[]={XINPUT_GAMEPAD_A,XINPUT_GAMEPAD_B,XINPUT_GAMEPAD_BACK,XINPUT_GAMEPAD_START,
-                XINPUT_GAMEPAD_DPAD_RIGHT,XINPUT_GAMEPAD_DPAD_LEFT,XINPUT_GAMEPAD_DPAD_UP,XINPUT_GAMEPAD_DPAD_DOWN,
-                XINPUT_GAMEPAD_RIGHT_SHOULDER,XINPUT_GAMEPAD_LEFT_SHOULDER,XINPUT_GAMEPAD_X,XINPUT_GAMEPAD_Y};
-            for(unsigned i=0;i<12;i++)if(pad.wButtons&codes[i])b|=1u<<i;
-            if(pad.wButtons&XINPUT_GAMEPAD_RIGHT_THUMB)b|=0x40000;
             int threshold=255*options[desktop::k_triggerLevel]/100;
-            if(pad.bLeftTrigger>threshold)b|=4096;
-            if(pad.bRightTrigger>threshold)b|=8192;
-            if(options[desktop::k_swap])b=(b&~0x3300u)|((b&0x300u)<<4)|((b&0x3000u)>>4);
+            const int physical=pad.wButtons|(pad.bLeftTrigger>threshold?65536:0)|
+                              (pad.bRightTrigger>threshold?131072:0);
+            for(int i=0;i<14;i++)if(physical&options.binding(true,i))b|=1u<<i;
+            if(physical&options.binding(true,14))b|=0x40000;
             const bool padButtons=b!=0;
             b|=keyboard;
             auto filter=[](float& a,float& b,int percent){
@@ -568,14 +612,23 @@ struct Desktop {
             (options[desktop::k_mouseSwap]?Bind::MouseSwapped:Bind::Keyboard);
         // Space has a dedicated jump binding. Do not consume keyboard slot 2
         // as a manual jump just because it shares X with the gamepad.
-        const bool jump=options[desktop::k_jump] && !(key('2')&&!key(VK_SPACE));
+        const bool jump=options[desktop::k_jump] && (!pressed(10)||manual);
 #ifdef TERMINA_BOOT
         MmPause::manualJump=jump;
 #else
         OOT3D::GroundJump::enabled=jump;
 #endif
+#ifdef TERMINA_BOOT
+        namespace aim=MM3D::FirstPersonAim;
+        const auto aimAge=std::chrono::duration_cast<std::chrono::microseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count()-aim::last_aim_us.load();
+        const bool aiming=aimAge>=0 && aimAge<150000;
+#else
+        PlusMemory aimMemory{app.ram};
+        const bool aiming=OOT3D::Camera::FirstPersonView(aimMemory,app.ram.get(0x5043e0)+0x188);
+#endif
         if(window){
-            const bool allow=playing&&!mapPointer&&cameraMode&&options[desktop::k_orbit]&&
+            const bool allow=(playing||aiming)&&!mapPointer&&cameraMode&&(aiming||options[desktop::k_orbit])&&
                 !drawer&&!suppressButtons&&!(b&12)&&!app.frame.menu&&!app.frame.title;
             const bool padLook=rx!=0||ry!=0;
             captureMouse(allow&&inside&&!padLook&&(locked||dx||dy||key(VK_LBUTTON)||key(VK_RBUTTON)));
@@ -654,8 +707,8 @@ struct Desktop {
         if(atlasOpen){
             // Consume atlas controls once. Native buttons continue to handle L/R.
             mapKeys=b&(1|2|8|240|1024|2048|4096|8192);
-            if(key('1'))mapKeys=(mapKeys&~0x3c00u)|4096;
-            if(key('4'))mapKeys=(mapKeys&~0x3c00u)|8192;
+            if(pressed(12))mapKeys=(mapKeys&~0x3c00u)|4096;
+            if(pressed(13))mapKeys=(mapKeys&~0x3c00u)|8192;
             if(std::abs(x)>.5f&&std::abs(x)>std::abs(y))mapKeys|=x>0?16:32;
             else if(std::abs(y)>.5f)mapKeys|=y>0?128:64;
             auto stick=[](float n)->U{return std::abs(n)>.18f?U(std::lround(n*127))&255:0;};
@@ -681,13 +734,19 @@ struct Desktop {
         else
 #endif
         app.controls.publish(padSample(b&0x3fff,x,y,0.f),touch);
-        desktop::mouse.sample(dx,dy,rx!=0||ry!=0||!locked);
+        desktop::mouse.sample(aiming?0:dx,aiming?0:dy,rx!=0||ry!=0||!locked||aiming);
 #ifdef TERMINA_BOOT
-        // Mouse displacement is consumed by the orbit hooks only. Sending it
-        // through the pad as well introduced a dead zone and a second velocity.
+        // The ordinary and magnified native aim hooks consume each mouse
+        // sample once. Leave the orbit accumulator empty during aiming.
+        aim::mouse_enabled=true;
+        aim::mouse_sensitivity=1.f; // already scaled above
+        aim::mouse.Capture(aiming && locked);
+        if(aiming && locked)aim::mouse.Move(dx,-dy);
         sessionOrbit(app,options[desktop::k_orbit],
                      options[desktop::k_flipX]?-rx:rx,options[desktop::k_flipY]?ry:-ry);
 #else
+        AimInput::clear();
+        if(aiming && locked)AimInput::move(dx,dy);
         OOT3D::OrbitCamera::stick_x=rx;OOT3D::OrbitCamera::stick_y=ry;
 #endif
         dx=dy=0;
@@ -695,6 +754,10 @@ struct Desktop {
     bool mistEnabled{};
 #include "port/mist_capture.inc"
     bool present(Platform& app){
+#ifdef TERMINA_BOOT
+        cadence.presented();
+        const auto composeStart=desktop::MmTiming::Clock::now();
+#endif
         beat.stage="messages";
         if(!poll(app))return false;
         beat.stage="input";
@@ -770,6 +833,7 @@ struct Desktop {
         
 #ifdef TERMINA_BOOT
         const bool hold=atlasOpen||sessionMenuHold(app);
+        const auto handoff=desktop::MmTiming::Clock::now();
 #else
         const bool hold=false;
 #endif
@@ -788,6 +852,9 @@ struct Desktop {
         }
         }
         beat.stage="game-loop";
+#ifdef TERMINA_BOOT
+        if(window)beat.timing.finish(composeStart,handoff,desktop::MmTiming::Clock::now());
+#endif
         if(benchmark)benchmarkFrame();
         if(limit&&frames>=limit){app.cancelled=true;return false;}
         return true;

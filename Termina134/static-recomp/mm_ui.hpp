@@ -6,8 +6,23 @@
 #include "port/materials.hpp"
 #include "port/pixels.hpp"
 #include <bit>
+#ifdef _WIN32
+#include "mm_pixel_cache.hpp"
+#endif
 namespace saria::port {
 struct MmInterface {
+#ifdef _WIN32
+    // Keep UI atlases separate from the scene's changing animation textures.
+    // Revalidate the encoded bytes even after a queued transfer has drained.
+    MmPixelCache livePixels;
+#endif
+    void decode(U address,const unsigned char* src,U w,U h,U fmt,U* dst){
+#ifdef _WIN32
+        livePixels.expand(address,src,w,h,fmt,dst);
+#else
+        expandPixels(src,w,h,fmt,reinterpret_cast<unsigned char*>(dst));
+#endif
+    }
     MmFog fog;
     const char* failure="";
     U uncompiled{},historyReads{};
@@ -44,8 +59,7 @@ struct MmInterface {
             const auto* src=ram.at(e.source,bytes);
             if(!src || Wide(e.offset)+Wide(e.width)*e.height>frame.pixels.size())
                 return fail("UI upload range");
-            expandPixels(src,e.width,e.height,e.format,
-                         reinterpret_cast<unsigned char*>(frame.pixels.data()+e.offset));
+            decode(e.source,src,e.width,e.height,e.format,frame.pixels.data()+e.offset);
         }
         return true;
     }
@@ -68,7 +82,7 @@ struct MmInterface {
         }
         if(f.pixels.size()+w*h>4194304)return fail("UI texture budget");
         dst.texel=f.pixels.size();f.pixels.resize(dst.texel+w*h);
-        expandPixels(pixels,w,h,fmt,reinterpret_cast<unsigned char*>(f.pixels.data()+dst.texel));
+        decode(pointer,pixels,w,h,fmt,f.pixels.data()+dst.texel);
         f.images.push_back({pointer,w,h,dst.texel,fmt});
         return true;
     }

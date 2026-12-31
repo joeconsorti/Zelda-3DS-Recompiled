@@ -73,11 +73,12 @@ struct Menu {
         if(GetSaveFileNameW(&dlg)&&!std::filesystem::equivalent(src,out,ec)&&!CopyFileW(src.c_str(),out,FALSE))
             MessageBoxW(w,L"Could not save report.",L"Save report",MB_ICONERROR);
     }
+    static const wchar_t* speedName(int v){return v==2?L"Instant":v==1?L"2×":L"Normal";}
     std::wstring value(int i){
         int v=prefs.v[i];
         if(i==k_interp)return v?L"Maximum":L"Off";
         if(i==k_resolution)return v==1?L"Native · 240p":std::to_wstring(v)+L"× · "+std::to_wstring(v*240)+L"p";
-        if(i==k_textRate)return v==2?L"Instant":v==1?L"2×":L"Normal";
+        if(i==k_textRate)return speedName(v);
         if(i==k_buttonStyle)return v==2?L"Vanilla":L"Stylized";
         if(i==k_font)return v==1?L"Light":L"Heavy";
         if(i==k_gameLanguage)return std::array{L"System",L"English",L"Français",L"Español"}[v];

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <atomic>
 #include <cstring>
+#include <array>
 
 namespace saria::port::ItemRings {
 // Lazily generate one immutable atlas per style. The cross and the
@@ -14,6 +15,19 @@ constexpr float actionX=302,swordX=267,actionY=23,actionSize=31;
 constexpr bool moon=true;
 enum class Bindings { Native, Keyboard, MouseSwapped, Pad, ShoulderSwap };
 inline std::atomic<Bindings> bindings{Bindings::Native};
+// Published by the input thread. Snapshot six short captions once when
+// making the sheet. Submitted frames retain the old shared_ptr unchanged.
+using Captions=std::array<std::array<char,8>,6>;
+inline std::atomic<Wide> captions[5][6]{};
+inline std::atomic<unsigned> versions[5]{};
+inline void setLabels(Bindings mode,const Captions& values){
+    unsigned index=unsigned(mode);bool dirty=false;
+    for(int i=0;i<6;++i){
+        Wide bits{};std::memcpy(&bits,values[i].data(),7);
+        if(captions[index][i].exchange(bits)!=bits)dirty=true;
+    }
+    if(dirty)++versions[index];
+}
 inline const char* label(Bindings mode,unsigned slot){
     static constexpr const char* native[]={"I","X","Y","II","A","B"};
     static constexpr const char* keys[]={"1","2","3","4","E","LMB"};
@@ -31,6 +45,28 @@ inline const char* label(Bindings mode,unsigned slot){
 // Vector strokes on a 5 x 7 design grid. Badges expand horizontally for chords.
 inline const char* path(char c){
     switch(c){
+    case '0':return "011030414536160501 0531";
+    case '5':return "4000033344352606";
+    case '6':return "40020516364544331303";
+    case '7':return "004016";
+    case '8':return "130110304133442616051333";
+    case '9':return "43130301103041453616";
+    case 'C':return "411001051646";
+    case 'D':return "06002041452606";
+    case 'F':return "060040 0333";
+    case 'G':return "411001051636454323";
+    case 'H':return "0006 4046 0343";
+    case 'J':return "4045361605";
+    case 'K':return "0006 400346";
+    case 'N':return "06004640";
+    case 'O':return "011030414536160501";
+    case 'P':return "06003041423303";
+    case 'Q':return "011030414536160501 2446";
+    case 'S':return "40100102133344453606";
+    case 'U':return "000516364540";
+    case 'V':return "002640";
+    case 'W':return "0006234640";
+    case 'Z':return "00400646";
     case '1':return "122026 0646";
     case '2':return "01103041420646";
     case '3':return "003041423313 3344453606";
@@ -65,7 +101,17 @@ inline bool stroke(char c,float x,float y){
     return false;
 }
 template<bool plain,Bindings mode> inline const std::shared_ptr<const Atlas>& artwork(){
-    static const std::shared_ptr<const Atlas> image=[]{
+    static thread_local std::shared_ptr<const Atlas> image;
+    static thread_local unsigned previous{};
+    const unsigned version=versions[unsigned(mode)].load();
+    if(image&&version==previous)return image;
+    previous=version;
+    image=[]{
+        Captions live{};
+        for(unsigned slot=0;slot<6;++slot){
+            Wide bits=captions[unsigned(mode)][slot].load();
+            std::memcpy(live[slot].data(),&bits,7);
+        }
         auto a=std::make_shared<Atlas>(side*side*tiles);
         auto rgba=[](float r,float g,float b,float alpha=255){
             auto byte=[](float n){return U(std::clamp(n,0.f,255.f));};
@@ -131,7 +177,7 @@ template<bool plain,Bindings mode> inline const std::shared_ptr<const Atlas>& ar
             for(int slot=0;slot<int(pad);++slot){
                 U pixel=color;
                 if(v<-30){
-                    const char* text=label(mode,slot);
+                    const char* text=live[slot][0]?live[slot].data():label(mode,slot);
                     int length=int(std::strlen(text));
                     float h=v+47,b=std::hypot(std::max(0.f,std::abs(u)-8*(length-1)),h);
                     if(plain && b<16)pixel=b>13?rgba(255,255,255):rgba(21,26,31);

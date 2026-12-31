@@ -103,10 +103,16 @@ for path,name in [(oot,'oot'),(mm,'mm')]:
     body=body.replace('languageChoice=std::clamp(v[34],0,3);','// The desktop host applies language only during session creation.')
     update(name+'-tuning.inc','\n'.join(code)+body+'\n')
 atlas=(mm/'port/android/TerminaMap.java').read_text()
-points=re.findall(r'new Place\((-?\d+),(\d+),(\d+),(\d+),"([^"]+)","([^"]+)"\)',atlas)
-assert len(points)>=10 and [int(p[0]) for p in points[:10]]==list(range(10))
-update('places.inc','\n'.join(f'{{{region},{x}/3840.f,{y}/2160.f,L"{name}",L"{detail}"}},'
-                       for _,region,x,y,name,detail in points))
+points=re.findall(r'new Place\((-?\d+),(\d+),(\d+),(\d+),(\d+),(\d+),(\d+),"([^"]+)","([^"]+)"\)',atlas)
+assert len(points)==20 and [int(p[0]) for p in points[:10]]==list(range(10))
+update('places.inc','\n'.join(f'{{{region},{x}/2048.f,{y}/1152.f,{u}/2048.f,{v}/1152.f,{span}/2048.f,L"{name}",L"{detail}"}},'
+                       for _,region,x,y,u,v,span,name,detail in points))
+patches=re.findall(r'new Patch\(([1248]),"([a-z_]+)",(\d+),(\d+),(\d+),(\d+)\)',atlas)
+assert [p[0] for p in patches]==list('12248')
+update('map_layers.inc',''.join(f'{{{bit},{206+i},{x},{y},{w},{h}}},\n'
+    for i,(bit,_,x,y,w,h) in enumerate(patches)))
+update('map_layers.rc',''.join(f'{206+i} RCDATA "{mm}/port/android/map/{name}.png"\n'
+    for i,(_,name,*_) in enumerate(patches)))
 
 # Keep the scene-to-marker table and HD tab outlines tied to the phone source.
 locations=atlas.split('private static int location(int scene){',1)[1].split('    int current()',1)[0]

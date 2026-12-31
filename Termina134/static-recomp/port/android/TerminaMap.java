@@ -3,7 +3,7 @@ package org.saria.termina;
 
 import static java.lang.Math.*;
 
-// Pixel anchors in the bundled 3840 x 2160 Termina painting. The native owl ID, never
+// Anchors on a 2048 × 1152 grid shared by both versions of the painting. The native owl ID, never
 // the drawing order or nearest neighbour, is passed back to the game.
 final class TerminaMap {
     // A cycle day begins at 06:00 and includes the following midnight.
@@ -13,40 +13,57 @@ final class TerminaMap {
     static final int BROWSE=1, FLY=2, QUESTION=3;
     static final int MODE=0, OWLS=1, AREA=2, MAPS=3, CURSOR=4, CHOICE=5,
         DAY=6, MINUTE=7, HEALTH_MAX=8, HEALTH=9, MAGIC_MAX=10, MAGIC=11,
-        FAIRIES=12, HUD=13, SCENE=14, SLOT=15, COUNT=16;
+        FAIRIES=12, HUD=13, SCENE=14, SLOT=15, RESTORED=16, COUNT=17;
     static final int BACK=10, PREVIOUS=11, NEXT=12, CHANGE=13, ACCEPT=14;
     static final int ALL=0, ACTIVE=1, MARKED=2;
-    static final String[] regions={"Central Termina","Southern Swamp","Snowhead","Romani Ranch","Great Bay","Ikana"};
+    static final String[] regions={"Central Termina","Southern Termina","Northern Termina","Southwest Termina","Great Bay","Ikana"};
+    // Restored pixels are packed as disjoint, opaque windows into the 4K image.
+    // Two rectangles follow the edge of the snow line without touching Ikana.
+    static final class Patch {
+        final int bit,x,y,w,h;
+        final String asset;
+        Patch(int bit,String asset,int x,int y,int w,int h){
+            this.bit=bit;this.asset=asset;this.x=x;this.y=y;this.w=w;this.h=h;
+        }
+    }
+    static final Patch[] patches={
+        new Patch(1,"termina_swamp",1568,1432,1032,728),
+        new Patch(2,"termina_snowhead",1576,88,1224,720),
+        new Patch(2,"termina_goron",2800,88,456,488),
+        new Patch(4,"termina_bay",48,960,592,520),
+        new Patch(8,"termina_ikana",2912,688,928,768)
+    };
     static final class Place {
         final int id,region;
-        final float x,y;
+        final float x,y,previewX,previewY,previewWidth;
         final String name,detail;
-        Place(int id,int region,int x,int y,String name,String detail){
-            this.id=id;this.region=region;this.x=x/3840f;this.y=y/2160f;
+        Place(int id,int region,int x,int y,int u,int v,int span,String name,String detail){
+            this.id=id;this.region=region;this.x=x/2048f;this.y=y/1152f;
+            previewX=u/2048f;previewY=v/1152f;previewWidth=span/2048f;
             this.name=name;this.detail=detail;
         }
     }
     static final Place[] places={
-        new Place(0,4,977,1216,"Great Bay Coast","The western shore, near the Marine Research Lab."),
-        new Place(1,4,686,1546,"Zora Cape","South of the coast, across the water from Zora Hall."),
-        new Place(2,2,2008,206,"Snowhead","A narrow mountain pass leads to the temple."),
-        new Place(3,2,2031,642,"Mountain Village","The mountain crossroads north of Termina Field."),
-        new Place(4,0,1997,1157,"Clock Town","At the foot of the Clock Tower in South Clock Town."),
-        new Place(5,3,1741,1402,"Milk Road","The road leading west into Romani Ranch."),
-        new Place(6,1,2166,1605,"Woodfall","A crater above the swamp, near Woodfall Temple."),
-        new Place(7,1,1986,1537,"Southern Swamp","The landing near the Swamp Tourist Center."),
-        new Place(8,5,3085,1022,"Ikana Canyon","The river valley west of Stone Tower."),
-        new Place(9,5,3469,1040,"Stone Tower","The high eastern ruins overlooking Ikana Canyon."),
-        new Place(-1,3,1559,1328,"Romani Ranch","At the far end of Milk Road."),
-        new Place(-1,2,2916,276,"Goron Village","Beyond the frozen lakes east of Mountain Village."),
-        new Place(-1,1,1817,1991,"Deku Palace","On the southern edge of the swamp."),
-        new Place(-1,4,1078,736,"Pirates’ Fortress","Off the northern shore of Great Bay."),
-        new Place(-1,0,2343,1199,"Astral Observatory","On the eastern side of Termina Field."),
-        new Place(-1,0,2197,1249,"Termina Field","The roads around Clock Town connect the four regions."),
-        new Place(-1,4,731,1193,"Marine Research Lab","On the water just west of the coast."),
-        new Place(-1,4,305,1295,"Great Bay Temple","Beyond the whirlpool off Great Bay."),
-        new Place(-1,5,2611,946,"Ikana Graveyard","The burial grounds on the western approach to Ikana."),
-        new Place(-1,1,2460,1553,"Magic Hags’ Potion Shop","In the eastern swamp by the Woods of Mystery.")
+        new Place(0,4,532,644,496,636,398,"Great Bay Coast","On the beach east of the Marine Research Lab."),
+        new Place(1,4,520,878,415,851,390,"Zora Cape","South of the coast, across the water from Zora Hall."),
+        new Place(2,2,1067,159,1069,119,488,"Snowhead","A narrow mountain pass leads to the temple."),
+        new Place(3,2,1085,353,1095,310,428,"Mountain Village","The mountain crossroads north of Termina Field."),
+        new Place(4,0,1064,615,1064,590,465,"Clock Town","At the foot of the Clock Tower in South Clock Town."),
+        new Place(5,3,933,704,895,680,494,"Milk Road","The road leading west into Romani Ranch."),
+        new Place(6,1,1170,871,1156,888,450,"Woodfall","A crater above the swamp, near Woodfall Temple."),
+        new Place(7,1,1050,824,1069,855,382,"Southern Swamp","The landing near the Swamp Tourist Center."),
+        new Place(8,5,1594,517,1571,534,461,"Ikana Canyon","The river valley west of Stone Tower."),
+        new Place(9,5,1852,564,1831,565,456,"Stone Tower","The high eastern ruins overlooking Ikana Canyon."),
+        new Place(-1,3,812,703,815,711,361,"Romani Ranch","At the far end of Milk Road."),
+        new Place(-1,2,1550,165,1534,150,374,"Goron Village","East of Mountain Village, beyond the twin islands."),
+        new Place(-1,1,954,1051,963,1045,386,"Deku Palace","On the southern edge of the swamp."),
+        new Place(-1,4,568,401,553,400,382,"Pirates’ Fortress","Off the northern shore of Great Bay."),
+        new Place(-1,0,1249,642,1236,628,320,"Astral Observatory","On the eastern side of Termina Field."),
+        new Place(-1,0,926,588,961,609,777,"Termina Field","The roads around Clock Town connect the four regions."),
+        new Place(-1,4,388,635,405,634,302,"Marine Research Lab","On the water just west of the coast."),
+        new Place(-1,4,167,684,170,684,379,"Great Bay Temple","Offshore, west of the Marine Research Lab."),
+        new Place(-1,5,1386,518,1401,497,344,"Ikana Graveyard","The burial grounds on the western approach to Ikana."),
+        new Place(-1,1,1318,816,1326,792,339,"Magic Hags’ Potion Shop","In the eastern swamp by the Woods of Mystery."),
     };
     static final int[] home={4,7,3,5,0,8};
     int mode,owls,maps,area,focus,filter,location=-1;

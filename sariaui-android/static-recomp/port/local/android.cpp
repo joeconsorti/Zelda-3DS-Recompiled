@@ -25,7 +25,7 @@ void error(const char* reason){
 #define METHOD(name) extern "C" JNIEXPORT jboolean JNICALL Java_org_saria_port_GameInstall_##name
 // All conversion requests run on the same single worker. The Python runtime
 // sees only the application-owned stdlib and importer, never the selected URI.
-METHOD(convert)(JNIEnv* env,jclass,jstring path,jstring modules,jstring library){
+METHOD(convert)(JNIEnv* env,jclass,jstring path,jstring modules,jstring library,jboolean graphics){
     Utf root(env,path),zip(env,modules),lib(env,library);
     if(!root.value || !zip.value || !lib.value)return false;
     static PyThreadState* idle{};
@@ -45,7 +45,7 @@ METHOD(convert)(JNIEnv* env,jclass,jstring path,jstring modules,jstring library)
         if(PyStatus_Exception(status)){error(status.err_msg);return false;}
     }
     PyObject* module=PyImport_ImportModule("bootstrap");
-    PyObject* result=module?PyObject_CallMethod(module,"run","ss",root.value,lib.value):nullptr;
+    PyObject* result=module?PyObject_CallMethod(module,graphics?"renderer":"run","ss",root.value,lib.value):nullptr;
     bool ok=result!=nullptr;
     if(!ok){
         PyObject* exc=PyErr_GetRaisedException();

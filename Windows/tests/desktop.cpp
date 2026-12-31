@@ -142,7 +142,13 @@ int main(){
     menu.section(1);
     assert(menu.order.at(0)==k_mouseSpeed&&menu.order.at(1)==k_arrowMove&&menu.order.at(2)==k_mouseSwap);
     menu.section(4);
-    assert(menu.order.at(0)==k_dash&&menu.order.at(1)==k_jump);
+    assert(menu.order.at(0)==k_textRate && menu.order.at(1)==k_dash && menu.order.at(2)==k_jump);
+    for(int i=0;i<3;i++){
+        menu.prefs.v[k_textRate]=i;
+        assert(menu.value(k_textRate)==Menu::speedName(i));
+    }
+    menu.reset(k_textRate);
+    assert(menu.prefs[k_textRate]==0);
 #ifdef TERMINA_BOOT
     Atlas atlas;
     int a[Atlas::Count]{};
@@ -177,8 +183,8 @@ int main(){
     atlas.magnify(2,{.6f,.4f});
     assert(std::abs(atlas.cx-.55f)<.0001f&&std::abs(atlas.cy-.45f)<.0001f);
 #else
-    std::vector<unsigned> pixels(1980*1440);
-    assert(loadPaper(pixels.data(),1980,1440));
+    std::vector<unsigned> pixels(1920*1080);
+    assert(loadPaper(pixels.data(),1920,1080));
     assert(pixels.front()!=pixels[pixels.size()/2]);
 #endif
     // Exercise the real owner/child message loop in both entry paths.
@@ -220,6 +226,19 @@ int main(){
                 assert(dlg.menu.tab==t%Menu::Sections);
                 assert(SendMessageW(list,LB_GETCOUNT,0,0)==int(dlg.menu.order.size()));
             }
+            dlg.section(4);
+            assert(dlg.menu.selection==k_textRate);
+            GetClientRect(list,&r);
+            for(int rate:{1,2,0}){
+                auto choice=dlg.speedRect(r.right,dlg.row,rate);
+                auto xy=MAKELPARAM((choice.left+choice.right)/2,dlg.row/2);
+                SendMessageW(list,WM_LBUTTONDOWN,MK_LBUTTON,xy);
+                SendMessageW(list,WM_LBUTTONUP,0,xy);
+                assert(dlg.menu.prefs[k_textRate]==rate);
+            }
+            dlg.key(VK_RIGHT);assert(dlg.menu.prefs[k_textRate]==1);
+            dlg.key(VK_RIGHT);assert(dlg.menu.prefs[k_textRate]==2);
+            dlg.key(VK_HOME);assert(dlg.menu.prefs[k_textRate]==0);
             checked=true;
             dlg.closed=true;
         });

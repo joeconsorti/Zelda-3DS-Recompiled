@@ -19,8 +19,9 @@ final class GameInstall {
     private static final String TABLE="27abcbbf6b10a7814059e7b40d0657892fd442691be53fef3ab11daffd5d821b";
     private static final long PACK=1099150720L;
     private static final ExecutorService worker=Executors.newSingleThreadExecutor();
-    private static native boolean convert(String root,String modules,String libs);
+    private static native boolean convert(String root,String modules,String libs,boolean graphics);
     private static native boolean compile(byte[] image,String path);
+    private static native boolean bindRenderer(byte[] data,byte[] digest);
     private static native boolean bind(byte[] image,byte[] table,byte[] code);
 
     static volatile boolean ready,busy;
@@ -53,7 +54,10 @@ final class GameInstall {
     }
     private static void clear(File dir) throws IOException {
         File[] files=dir.listFiles();
-        if(files!=null)for(File f:files)Files.delete(f.toPath());
+        if(files!=null)for(File f:files){
+            if(f.isDirectory()&&!Files.isSymbolicLink(f.toPath()))clear(f);
+            else Files.delete(f.toPath());
+        }
         Files.deleteIfExists(dir.toPath());
     }
     private static boolean transfer(Context c){
@@ -77,16 +81,17 @@ final class GameInstall {
             File modules=new File(c.getCodeCacheDir(),"python314.zip");
             copy(c.getAssets().open("python314.zip"),modules,64L<<20);
             message="Verifying US Rev 1 and preparing graphics and audio… Keep this screen open.";
-            if(!convert(stage.getPath(),modules.getPath(),c.getApplicationInfo().nativeLibraryDir))
+            if(!convert(stage.getPath(),modules.getPath(),c.getApplicationInfo().nativeLibraryDir,false))
                 throw new IOException("Couldn’t prepare the cartridge. "+HELP);
             Files.delete(source.toPath());
         }
         if(new File(stage,"assets.pack").length()!=PACK)
             throw new IOException("The game data is incomplete. Please retry.");
     }
-    private static void load(File dir) throws Exception {
+    private static void load(Context app,File dir) throws Exception {
         byte[] image=read(dir,"initial.bin",4567040,INITIAL);
         if(image==null)throw new IOException("The game executable didn’t verify.");
+        graphics(app,dir);
         byte[] table=read(dir,"entries.bin",3971496,TABLE);
         byte[] code=read(dir,"arm64.bin",22098412,CODE);
         if(table==null || code==null){
@@ -97,6 +102,26 @@ final class GameInstall {
         }
         if(table==null || code==null || !bind(image,table,code))
             throw new IOException("Android couldn’t load the verified ARM64 program.");
+    }
+    // Only the installer worker reads or replaces renderer.bin. Verify
+    // its exact bytes against the native build before activating it.
+    private static boolean attach(File dir)throws IOException{
+        File cache=new File(dir,"renderer.bin");
+        if(!cache.isFile() || cache.length()<8 || cache.length()>32L*1024*1024)return false;
+        byte[] bytes=Files.readAllBytes(cache.toPath());
+        try{
+            byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
+            return bindRenderer(bytes,digest);
+        }catch(java.security.NoSuchAlgorithmException ex){throw new IOException(ex);}
+    }
+    private static void graphics(Context app,File dir)throws IOException{
+        if(attach(dir))return;
+        message="Preparing local graphics…";
+        File modules=new File(app.getCodeCacheDir(),"python314.zip");
+        copy(app.getAssets().open("python314.zip"),modules,64L<<20);
+        if(!convert(dir.getPath(),modules.getPath(),app.getApplicationInfo().nativeLibraryDir,true)
+                || !attach(dir))
+            throw new IOException("Could not verify local graphics. Check free space and retry preparation.");
     }
     static synchronized void start(Context activity,Uri selected){
         if(busy || ready)return;
@@ -111,11 +136,11 @@ final class GameInstall {
                 clear(stage);
                 if(!installed.exists() && previous.exists())Files.move(previous.toPath(),installed.toPath());
                 if(selected==null && new File(installed,"assets.pack").length()==PACK){
-                    load(installed);
+                    load(c,installed);
                 }else{
                     if(selected==null && !transfer(c)){message=HELP;return;}
                     prepare(c,stage,selected);
-                    load(stage);
+                    load(c,stage);
                     clear(previous);
                     if(installed.exists())Files.move(installed.toPath(),previous.toPath());
                     Files.move(stage.toPath(),installed.toPath());

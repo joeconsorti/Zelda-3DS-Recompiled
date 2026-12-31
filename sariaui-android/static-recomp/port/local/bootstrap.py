@@ -11,7 +11,7 @@ class Extensions:
 
     def find_spec(self, name, path, target=None):
         if name in ('_struct', '_ctypes', '_random', '_bisect', '_sha2', '_sha1', '_md5',
-                    '_blake2', '_sha3', 'math', 'array', 'binascii', 'zlib', '_bz2', '_lzma',
+                    '_blake2', '_sha3', 'mmap', 'math', 'array', 'binascii', 'zlib', '_bz2', '_lzma',
                     '_posixsubprocess', 'fcntl', 'select', '_json', '_heapq', 'unicodedata'):
             filename = self.path + '/libpy_' + name + '.so'
             spec = ModuleSpec(name, ExtensionFileLoader(name, filename), origin=filename)
@@ -24,3 +24,10 @@ def run(folder, libs):
         sys.meta_path.append(Extensions(libs))
     from import_game import prepare
     prepare(folder, libs + '/libconvert.so')
+
+
+def renderer(folder, libs):
+    if not any(isinstance(f, Extensions) for f in sys.meta_path):
+        sys.meta_path.append(Extensions(libs))
+    from local_cache import ensure
+    ensure(folder,libs,'oot')

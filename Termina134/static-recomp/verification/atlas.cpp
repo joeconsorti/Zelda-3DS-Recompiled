@@ -23,6 +23,21 @@ int main(){
     m.Write(page+0x74c,0x04030201);m.Write(page+0x78c,0x100);
     assert(A::capture(m,true,0)[A::Screen]==A::Browse);
     assert(A::capture(m,true,0)[A::Scene]==0x45);
+    // Read back all combinations, including a new cycle and a different save.
+    for(U remains=0;remains<16;remains++)for(U cycle=0;cycle<16;cycle++){
+        m.Write(A::save+0x1f8,0xfffffff0u|remains);
+        m.Write(A::save+0x1264,(cycle&1)?2:0);
+        m.Write(A::save+0x1270,0x3f000000|((cycle&2)?0x8000:0));
+        m.Write(A::save+0x1284,((cycle&4)?0x80000000u:0)|((cycle&8)?0x20:0));
+        auto state=A::capture(m,true,0);
+        assert(state[A::Restored]==int(remains==15?15:cycle));
+        assert(state[A::Maps]==63 && m.Read(A::save+0x1f8)==(0xfffffff0u|remains));
+    }
+    m.Write(A::save+0x1264,0);m.Write(A::save+0x1270,0);m.Write(A::save+0x1284,0);
+    assert(A::capture(m,true,0)[A::Restored]==15);
+    m.Write(A::save+0x1f8,7);
+    assert(A::capture(m,true,0)[A::Restored]==0);
+    puts("PASS 256 cycle and boss remains combinations, reset and file change");
     assert(!A::capture(m,false,0)[A::Screen]);
     assert(request(A::Browse,10)==2 && request(A::Browse,11)==512);
     assert(!request(A::Fly,4) && !request(A::Browse,0));

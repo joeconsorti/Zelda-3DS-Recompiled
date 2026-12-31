@@ -149,7 +149,14 @@ def install(game, source, target, report):
             if game == 'OOT3D':
                 rebuild_code(game, Path('initial.bin').read_bytes(), lib)
             verify(game, Path('.'))
+            graphics(game, stage)
         stage.rename(target)
+
+def graphics(game, folder):
+    from local_cache import ensure
+    log.stage('Checking local graphics')
+    ensure(folder, ROOT, 'mm' if game=='MM3D' else 'oot-win')
+
 
 def check_startup(game, folder, rows, play=False):
     pins = expected(game, folder)
@@ -160,6 +167,7 @@ def check_startup(game, folder, rows, play=False):
         return data
 
     image = read_verified('initial.bin')
+    graphics(game, folder)
     if game == 'MM3D':
         with zipfile.ZipFile(import_game.__loader__.archive) as z:
             from local_thumb import compile_thumb
@@ -179,6 +187,12 @@ def check_startup(game, folder, rows, play=False):
             dll=ct.CDLL(str(ROOT/'play.dll'))
         except OSError as error:
             raise RuntimeError('Cannot load play.dll. Extract the full ZIP and ensure your graphics driver includes Vulkan 1.1 or newer.') from error
+        dll.installRenderer.argtypes=[ct.c_char_p,ct.c_size_t]
+        dll.installRenderer.restype=ct.c_int
+        renderer=(folder/'renderer.bin').read_bytes()
+        if not dll.installRenderer(renderer,len(renderer)):
+            raise RuntimeError('Renderer data does not match this version of play.dll. Extract the complete update.')
+        del renderer
         if game == 'MM3D':
             log.stage('Loading inventory panels')
             dll.panel.argtypes=[ct.c_uint32, ct.c_char_p, ct.c_size_t]

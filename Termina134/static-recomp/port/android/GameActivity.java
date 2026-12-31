@@ -28,6 +28,7 @@ import android.widget.FrameLayout;
 
 public final class GameActivity extends SettingsActivity implements SurfaceHolder.Callback {
     static { System.loadLibrary("saria_port"); }
+    static native boolean bindRenderer(byte[] data,byte[] digest);
     private static native void configure(long session,int effects,boolean interpolation,int resolution,int shadowLevel,int[] picture);
     private static native void mouseAim(boolean capture,float dx,float dy);
     private static native void orbit(float x,float y);
@@ -319,7 +320,7 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
         moveZone=options.number("moveZone",12)*.01f;
         lookZone=options.number("lookZone",12)*.01f;
         triggerLevel=options.number("triggerLevel",35)*.01f;
-        interpolation=options.on("interp");swap=options.on("swap");haptics=options.on("haptic");
+        interpolation=options.on("interp");swap=options.on("swap");bindings.load(options);labelSource=0;haptics=options.on("haptic");
         volume=options.on("mute")?0:options.number("volume",100)/100f;
         meter.setVisibility(options.on("meter")?View.VISIBLE:View.GONE);
         touch.refresh();atlas.refresh();
@@ -441,7 +442,7 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
                 touch.clear();
                 bar.setVisibility(atlas.open()?View.INVISIBLE:View.VISIBLE);
                 count=0;
-                leftTrigger=rightTrigger=false;
+                leftTrigger=rightTrigger=false;mouseButtons=0;
                 x=y=rx=ry=hatX=hatY=0;
                 orbit(0,0);
                 input(session,sent,0,0,0,-1,-1);
@@ -567,6 +568,7 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
     @Override public void onPointerCaptureChanged(boolean captured){
         super.onPointerCaptureChanged(captured);
         mouseAim(captured,0,0);
+        if(!captured && mouseButtons!=0){mouseButtons=0;send();}
     }
 
     private TextView meter, preparing;
@@ -658,7 +660,15 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
 
     private SurfaceView view;
     private final PlaybackState playback=new PlaybackState();
-    private final int[] keys = new int[48], sent = new int[48];
+    private static native void hardwareLabels(boolean pad,byte[] text);
+    private int labelSource;
+    private void captions(boolean pad){
+        if(labelSource==(pad?1:2))return;
+        hardwareLabels(pad,bindings.badges(pad));labelSource=pad?1:2;
+    }
+    private final HardwareBindings bindings=new HardwareBindings();
+    private int mouseButtons;
+    private final int[] keys = new int[48], sent = new int[96];
     private boolean leftTrigger,rightTrigger;
     private int count;
     private TouchControls touch;
@@ -677,6 +687,7 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
         view = new SurfaceView(this);
         if(Build.VERSION.SDK_INT>=26)view.setOnCapturedPointerListener((v,e)->{
             if(!playing() || !e.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE))return false;
+            if(mouseButtons!=e.getButtonState()){mouseButtons=e.getButtonState();send();}
             if(e.getActionMasked()==MotionEvent.ACTION_MOVE && (e.getX()!=0 || e.getY()!=0))
                 mouseAim(true,e.getX(),e.getY());
             return true;
@@ -787,7 +798,7 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
         syncMouse(hasWindowFocus());
         if (!playing()) {
             count = 0;
-            leftTrigger=rightTrigger=false;
+            leftTrigger=rightTrigger=false;mouseButtons=0;
             touch.clear();
             x = y = rx = ry = hatX = hatY = 0;
             if(rumble)motor.cancel();
@@ -807,6 +818,11 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
             holder.getSurface().setFrameRate(requestedRate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
         }
         if (session == 0) {
+            if(!GameInstall.graphicsReady){
+                startActivity(new Intent(this,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
+                finish();
+                return;
+            }
             tune(options.flags(),options.tuning());
             session = start(holder.getSurface(), getAssets(), getFilesDir().getAbsolutePath(), getPackageName(),journal.id);
             if (session == 0) {
@@ -863,22 +879,53 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
         super.onDestroy();
     }
 
+    private int previousAtlasKeys;
     private void send() {
         if (session == 0 || !playing()) return;
-        if(atlas.open())return;
         int n = count;
+        int kx=0,ky=0;
         System.arraycopy(keys,0,sent,0,count);
         if(leftTrigger)sent[n++]=KeyEvent.KEYCODE_BUTTON_L2;
         if(rightTrigger)sent[n++]=KeyEvent.KEYCODE_BUTTON_R2;
         if (Math.abs(hatX) > .5f) sent[n++] = hatX > 0 ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT;
         if (Math.abs(hatY) > .5f) sent[n++] = hatY > 0 ? KeyEvent.KEYCODE_DPAD_DOWN : KeyEvent.KEYCODE_DPAD_UP;
+        for(int bit=1;bit<=16;bit<<=1)if((mouseButtons&bit)!=0)sent[n++]=-(HardwareBindings.MOUSE+bit);
+        if(n>0)captions(sent[n-1]>0);
+        else if(rx!=0||ry!=0||x!=0||y!=0||labelSource==0)captions(true);
+        int held=n;
+        for(int i=0;i<held;i++){
+            int index=bindings.find(sent[i]>0,Math.abs(sent[i]));
+            if(index<0){sent[i]=0;continue;}
+            if(index<14)sent[i]=HardwareBindings.PAD[index];
+            else if(index<=17){
+                if(index<16)kx+=index==14?1:-1;else ky+=index==16?-1:1;
+                sent[i]=0;
+            }else if(index<20)sent[i]=HardwareBindings.PAD[index==18?1:9];
+            else{
+                sent[i]=KeyEvent.KEYCODE_BUTTON_R2;
+                sent[n++]=index==20?KeyEvent.KEYCODE_BUTTON_X:KeyEvent.KEYCODE_BUTTON_Y;
+            }
+        }
+        // Route edge presses through the same mapping as gameplay. Many
+        // drivers report triggers and the hat exclusively as analog axes.
+        int atlasKeys=0;
+        for(int i=0;i<n;i++)
+            for(int j=0;j<HardwareBindings.PAD.length;j++)
+                if(sent[i]==HardwareBindings.PAD[j])atlasKeys|=1<<j;
+        int pressed=atlasKeys&~previousAtlasKeys;
+        previousAtlasKeys=atlasKeys;
+        if(atlas.open()){
+            for(int j=0;j<HardwareBindings.PAD.length&&atlas.open();j++)
+                if((pressed&(1<<j))!=0)atlas.key(HardwareBindings.PAD[j],0);
+            return;
+        }
         int physical=n;
         for (int i=0; i<TouchControls.CODES.length; i++)
             if ((touch.buttons & (1<<i)) != 0) sent[n++] = TouchControls.CODES[i];
         boolean stick = touch.x != 0 || touch.y != 0;
         // The in-menu prompts name native actions. Remapping applies
         // only to the hardware and the editable gameplay controls.
-        if(swap)for(int i=0;i<(touch.menuVisible()?physical:n);i++){
+        if(swap)for(int i=physical;i<(touch.menuVisible()?physical:n);i++){
             switch(sent[i]){
                 case KeyEvent.KEYCODE_BUTTON_L1:sent[i]=KeyEvent.KEYCODE_BUTTON_L2;break;
                 case KeyEvent.KEYCODE_BUTTON_L2:sent[i]=KeyEvent.KEYCODE_BUTTON_L1;break;
@@ -890,7 +937,7 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
         // Physical axes have already been filtered. Retain the touch stick's
         // original 12 percent centre without imposing a second dead zone.
         float gain=stick?axisGain(touch.x,touch.y,.12f):1;
-        input(session, sent, n, stick ? touch.x*gain : x, stick ? touch.y*gain : y, touch.u, touch.v);
+        input(session, sent, n, stick ? touch.x*gain : kx!=0?kx:x, stick ? touch.y*gain : ky!=0?ky:y, touch.u, touch.v);
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         int code = e.getKeyCode();
@@ -906,8 +953,7 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
             return super.dispatchKeyEvent(e);
         }
         if(!playing())return super.dispatchKeyEvent(e);
-        if(atlas.open() && (code==KeyEvent.KEYCODE_BACK || KeyEvent.isGamepadButton(code) ||
-                (code>=KeyEvent.KEYCODE_DPAD_UP && code<=KeyEvent.KEYCODE_DPAD_RIGHT))){
+        if(atlas.open() && code==KeyEvent.KEYCODE_BACK){
             if(e.getAction()==KeyEvent.ACTION_DOWN)atlas.key(code,e.getRepeatCount());
             return true;
         }
@@ -920,8 +966,12 @@ public final class GameActivity extends SettingsActivity implements SurfaceHolde
             }
             return true;
         }
-        if (!(KeyEvent.isGamepadButton(code) || (code >= KeyEvent.KEYCODE_DPAD_UP &&
-              code <= KeyEvent.KEYCODE_DPAD_RIGHT))) return super.dispatchKeyEvent(e);
+        boolean controller=HardwareBindings.controller(e);
+        int action=bindings.find(controller,code);
+        if(action<0)return super.dispatchKeyEvent(e);
+        if(atlas.open() && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()>0 &&
+           action>=4 && action<=7)atlas.key(HardwareBindings.PAD[action],e.getRepeatCount());
+        if(!controller)code=-code;
         int i = 0;
         while (i < count && keys[i] != code) ++i;
         if (e.getAction() == KeyEvent.ACTION_UP && i < count) keys[i] = keys[--count];

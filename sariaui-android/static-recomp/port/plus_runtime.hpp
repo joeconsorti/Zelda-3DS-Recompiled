@@ -8,6 +8,7 @@
 #include "oot3d/control_swap.h"
 #include "platform.hpp"
 #include "plus_presentation.hpp"
+#include "plus_pointer.hpp"
 #include "resume_here.hpp"
 
 namespace saria::port {
@@ -96,6 +97,13 @@ struct PlusRuntime {
         ItemUse::input.Poll(m,triggers,buttons,normal,now);
         QOL::Poll(m,buttons,true,now);
         RollDash::input.Poll(m,buttons,x,y,true,epoch,now);
+        // The orbit camera yields control to the game for look, weapon
+        // sights and the transition into first person. Sample after the
+        // shortcut filters so aiming cannot inadvertently trigger a shortcut.
+        const bool aiming=playing && normal && !menuPage() &&
+            Camera::FirstPersonView(m,play+0x188);
+        AimInput::apply(sample,aiming,OrbitCamera::stick_x.load(),OrbitCamera::stick_y.load(),
+                        OrbitCamera::ConfiguredInvertX(),OrbitCamera::ConfiguredInvertY(),app.gyro,play);
         sample[1]=buttons&~previous;sample[2]=previous&~buttons;previous=buttons;
     }
     Status call(Platform& app,Context& c,U id,U pc){

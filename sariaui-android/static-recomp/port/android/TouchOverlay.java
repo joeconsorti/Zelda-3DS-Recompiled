@@ -159,11 +159,12 @@ abstract class TouchOverlay extends View {
         if(a==MotionEvent.ACTION_DOWN){
             float span=expand?Math.max(320f,Math.min(240f*32/9,240f*getWidth()/getHeight())):240f*16/9;
             float pixel=Math.min(getWidth()/span,getHeight()/240f);
-            unit=pixel*Math.min(1f,(span-10)/348);
+            // Keep in sync with hyrule::State and ScreenMap.chart.
+            unit=pixel*Math.min(1f,(span-10)/416);
             origin=getHeight()*.5f+1.5f*pixel;
             lastX=(e.getX()-getWidth()*.5f)/unit;
             lastY=(e.getY()-origin)/unit+121.5f;
-            tracking=lastX>=-174 && lastX<=62.5f && lastY>=35.5f && lastY<=207.5f;
+            tracking=lastX>=-208 && lastX<=96 && lastY>=36 && lastY<=207;
             if(!tracking)return false;
             visible=true;invalidate();
             distance=0;dragged=false;u=v=-1;return true;

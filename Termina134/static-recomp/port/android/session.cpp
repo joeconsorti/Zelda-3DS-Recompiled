@@ -990,6 +990,15 @@ API JNIEXPORT void JNICALL Java_org_saria_termina_GameActivity_mouseAim(
     if(age>=0 && age<=aim::SessionGapUs && std::isfinite(x) && std::isfinite(y))aim::mouse.Move(x,y);
 #endif
 }
+API JNIEXPORT void JNICALL Java_org_saria_termina_GameActivity_hardwareLabels(
+    JNIEnv* env,jclass,jboolean pad,jbyteArray text){
+    using namespace saria::port::ItemRings;
+    Captions value{};
+    if(!text || env->GetArrayLength(text)!=sizeof(value))return;
+    env->GetByteArrayRegion(text,0,sizeof(value),reinterpret_cast<jbyte*>(value.data()));
+    const auto mode=pad?Bindings::Pad:Bindings::Keyboard;
+    setLabels(mode,value);bindings=mode;
+}
 API JNIEXPORT void JNICALL Java_org_saria_termina_GameActivity_orbit(
     JNIEnv*,jclass,jfloat x,jfloat y){
     OOT3D::OrbitCamera::stick_x=x;

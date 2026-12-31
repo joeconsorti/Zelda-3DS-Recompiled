@@ -5,7 +5,7 @@ import java.util.Locale;
 
 // Keep each session's latest cumulative totals, never a per-frame disk log.
 final class RecoveryLog {
-    static final String BUILD_LABEL="Majora’s Mask 3D: Recompiled   •   Alpha 0.1.0   •   Build 64";
+    static final String BUILD_LABEL="Majora’s Mask 3D: Recompiled   •   Alpha 0.1.1   •   Build 65";
     private final String previous;
     private final long start;
     private String last="";

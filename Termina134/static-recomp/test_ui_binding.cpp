@@ -86,7 +86,29 @@ static void checkUploads(saria::port::Memory& mem){
     assert(f.pixels[1]==0x12345678 && f.pixels[66]==0x12345678);
     f.images[0].offset=10;
     assert(!ui.finishUploads(mem,f,copies));
-    puts("UI transfer overlap, empty and adjacent copies, frame bounds passed");
+    // The same allocation can be repopulated in a later frame. A new byte
+    // in the final tile must invalidate the decoded image, including when
+    // it arrives during the transfer drain rather than an image bind.
+    constexpr U handle=0x14181000, tex=0x14182000;
+    mem.put(handle+24,tex);mem.put(handle+28,16|(16<<16));mem.put(handle+36,7);
+    mem.put(tex,0x01020304);mem.put(tex+252,0x11223344);
+    auto image=[&]{
+        Frame view;
+        Draw::Constants dst{};
+        U sampling=0;
+        assert(ui.image(mem,view,handle,dst,sampling));
+        assert(view.images.size()==1&&view.pixels.size()==256);
+        return view;
+    };
+    auto first=image();
+    auto repeated=image();
+    assert(first.pixels==repeated.pixels);
+    mem.put(tex+252,0xaabbccdd);
+    std::vector<Platform::Copy> tail={{tex+255,0,1}};
+    assert(ui.finishUploads(mem,repeated,tail));
+    assert(first.pixels!=repeated.pixels && repeated.pixels==image().pixels);
+    assert(first.pixels.back()==0xff111111 && repeated.pixels.back()==0xffaaaaaa);
+    puts("UI transfer bounds, overlaps, reused handles and final-tile changes passed");
 }
 int main(){
     using namespace saria;

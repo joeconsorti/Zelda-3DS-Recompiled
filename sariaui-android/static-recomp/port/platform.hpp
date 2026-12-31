@@ -13,6 +13,7 @@
 #include "events.hpp"
 #include "audio.hpp"
 #include "saves.hpp"
+#include "aim_input.hpp"
 #include "motion.hpp"
 #include "controls.hpp"
 #include "frame.hpp"
@@ -173,6 +174,7 @@ struct Platform {
     std::array<U,11> roomState{};
     bool updateDelay();
     Saves saves;
+    GyroAim gyro;
     Motion motion;
     Controls controls;
     void* owner{};

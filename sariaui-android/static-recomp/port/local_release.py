@@ -54,6 +54,10 @@ def native(render, prefix, out):
     out.mkdir(parents=True, exist_ok=True)
     from preparation import renderer
     renderer(render, out)
+    import sys
+    sys.path.insert(0,str(PORT.parents[2]/'tools/renderer'))
+    from profile_build import build
+    build('oot',out,out,out/'common')
     tools = Path(os.environ['ANDROID_NDK_HOME']) / 'toolchains/llvm/prebuilt/linux-x86_64/bin'
     run(out, tools / 'aarch64-linux-android28-clang++', '-O3', '-ffp-contract=off', '-std=c++20',
         '-static-libstdc++', '-Wl,-z,max-page-size=16384', '-shared', '-fPIC',
@@ -72,26 +76,31 @@ def modules(out, prefix):
             if (len(name.parts) == 1 or name.parts[0] in folders) and 'test' not in name.parts:
                 archive.write(file, str(name))
         archive.write(root / 'LICENSE.txt', 'LICENSE.txt')
+        from archive import add
+        add(archive,'oot')
         for file in [HERE / 'assets.py', HERE.parent / 'cartridge.py', PORT / 'local/import_game.py',
                      PORT / 'local/bootstrap.py', *[PORT / (name+'.py') for name in
                      ('preparation','textures','geometry','sequences','sound')]]:
             archive.write(file, file.name)
 
 
-def package(out, prefix, dest, store, alias, version_code=1000000167, version_name='Alpha 0.1.0'):
+def package(out, prefix, dest, store, alias, version_code=1000000168, version_name='Alpha 0.1.1'):
     tools = Path(os.environ['ANDROID_BUILD_TOOLS'])
     files = activity(out)
     modules(out, prefix)
     run(out, tools / 'aapt2', 'link', '-I', os.environ['ANDROID_JAR'], '--manifest', 'AndroidManifest.xml',
         '--version-code', str(version_code), '--version-name', version_name, '-o', 'base.apk', 'resources.zip')
     runtime = prefix / 'lib'
-    libs = [out / 'libsaria_port.so', out / 'libconvert.so', runtime / 'libpython3.14.so']
+    from archive import compiler
+    libs = [compiler(), out / 'libsaria_port.so', out / 'libconvert.so', runtime / 'libpython3.14.so']
     with zipfile.ZipFile(out / 'base.apk', 'a', zipfile.ZIP_DEFLATED) as apk:
         for name in files:
             if name.startswith('assets/') or name == 'classes.dex':
                 apk.write(out / name, name)
         apk.write(PORT.parents[1] / 'license.txt', 'assets/licenses/SariaUI.txt')
         apk.write(PORT.parents[2] / 'CREDITS-Alpha.txt', 'assets/licenses/Credits.txt')
+        for notice in ("Runtime.txt","Compiler.txt"):
+            apk.write(PORT.parents[2]/"notices"/notice,"assets/licenses/"+notice)
         apk.write(out / 'python314.zip', 'assets/python314.zip')
         for lib in libs:
             apk.write(lib, 'lib/arm64-v8a/'+lib.name)
