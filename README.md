@@ -1,6 +1,6 @@
 # Zelda 3DS Recompiled: Ocarina of Time & Majora's Mask 3D
 
-**[Download Alpha 0.1.1](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/tag/v0.1.1-alpha)** · [Watch the showcase](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.1-alpha/Zelda-3DS-Recompiled-Alpha-0.1.1.mp4) · [Screenshots](#screenshots) · [Release notes](RELEASE.md) · [Building](BUILDING.md) · [Credits](CREDITS-Alpha.txt)
+**[Download Alpha 0.1.2](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/tag/v0.1.2-alpha)** · [Watch the showcase](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/Zelda-3DS-Recompiled-Alpha-0.1.2.mp4) · [Screenshots](#screenshots) · [Release notes](RELEASE.md) · [Building](BUILDING.md) · [Credits](CREDITS-Alpha.txt)
 
 Two 3DS adventures, each playable on a single screen on Windows and Android. The goal is to keep the look, pacing and feel of the original games. The menus fit the screen you use, text stays legible at higher resolutions, and you can decide how much extra detail the world needs.
 
@@ -20,10 +20,12 @@ Both games use **static recompilation**. Before you play, each port translates c
 
 | Game | Tested import baseline | Windows | Android |
 | --- | --- | --- | --- |
-| Ocarina of Time 3D | US Rev 1 | [ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.1-alpha/OOT3D-Alpha-0.1.1-Windows-x64.zip) | [APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.1-alpha/OOT3D-Alpha-0.1.1-Android-arm64.apk) |
-| Majora’s Mask 3D | US Rev 1 | [ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.1-alpha/MM3D-Alpha-0.1.1-Windows-x64.zip) | [APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.1-alpha/MM3D-Alpha-0.1.1-Android-arm64.apk) |
+| Ocarina of Time 3D | US Rev 1 | [ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/OOT3D-Alpha-0.1.2-Windows-x64.zip) | [APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/OOT3D-Alpha-0.1.2-Android-arm64.apk) |
+| Majora’s Mask 3D | US Rev 1 | [ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/MM3D-Alpha-0.1.2-Windows-x64.zip) | [APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/MM3D-Alpha-0.1.2-Android-arm64.apk) |
 
 The Windows Majora’s Mask importer also recognizes a European release when its program matches the supported revision. Regional compatibility is limited. Windows binaries are unsigned. Verify downloads with SHA256SUMS.
+
+Windows stores settings and bindings separately in `%LOCALAPPDATA%\Recompiled\OOT3D\desktop.ini` and `%LOCALAPPDATA%\Recompiled\MM3D\desktop.ini`. Each game copies your old shared profile on first use. Later changes stay with that game.
 
 ## What changes in play
 

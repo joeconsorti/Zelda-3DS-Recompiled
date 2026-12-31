@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
-#include "port/reveal_clock.hpp"
 #include "port/render/item_rings.hpp"
 #include "oot3d/hd_font.h"
 #include "oot3d/rumble.h"
 #ifdef TERMINA_BOOT
+#include "port/reveal_clock.hpp"
 #include "mm_hud.hpp"
 #include "port/plus_pointer.hpp"
 #include "mm_dialogue_options.hpp"
@@ -29,6 +29,7 @@
 #include "mm3d/owl_intro.h"
 #include "mm3d/difficulty.h"
 #else
+#include "oot3d/dialogue_speed.h"
 #include "oot3d/textbox_layout.h"
 #include "port/render/hyrule_chart.hpp"
 #endif

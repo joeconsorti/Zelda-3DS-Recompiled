@@ -40,13 +40,13 @@ int main(){
         const auto cluster=Buttons::GetEffectiveLayout();
         const auto mesh=Buttons::MakeGeometry(cluster,{},1.f,false);
         assert(mesh.circles.count==8); // Two mirrored halves per slot.
-        constexpr float x[]{352,327,352,377},y[]{20,45.5f,71,45.5f};
+        constexpr float x[]{364.3f,346.8f,364.3f,381.8f},y[]{15.2f,33.05f,50.9f,33.05f};
         for(unsigned k=0;k<4;++k){
             const auto visible=Buttons::ButtonPose(cluster,Buttons::X+k);
             assert(visible);
             const auto pose=*visible;
             assert(std::abs(pose.x-x[k]-dx)<.51f && std::abs(pose.y-y[k]+dy)<.51f);
-            assert(std::abs(Buttons::BubbleWidth(Buttons::X+k)*pose.scale*1.12f-32)<.001f);
+            assert(std::abs(Buttons::BubbleWidth(Buttons::X+k)*pose.scale*1.12f-22.4f)<.001f);
         }
         assert(std::abs(ActionAnchorX+a.x-302-dx)<.51f && std::abs(ActionAnchorY+a.y-23+dy)<.51f);
         assert(std::abs(b.pose.x-267-dx)<.51f && std::abs(b.pose.y-23+dy)<.51f);

@@ -103,7 +103,13 @@ static void overlayChecks(){
             if(d.params.width!=ItemRings::tiles*ItemRings::side)continue;
             if(d.marker==Frame::hudTL && d.count==6)++cross;
             if(d.marker==Frame::hudBL && d.count==6)++gem;
-            if(d.marker==Frame::hudTR && d.count==24)++slots;
+            if(d.marker==Frame::hudTR && d.count==24){
+                ++slots;
+                for(unsigned i=0;i<4;++i){
+                    auto verts=test.vertices.data()+d.first+i*6;
+                    assert(std::abs(verts[1].position[0]-verts[0].position[0]-22.4f)<.001f);
+                }
+            }
         }
         assert(cross==1 && gem==1 && slots==1);
     }

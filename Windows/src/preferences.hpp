@@ -16,6 +16,28 @@ inline std::filesystem::path home(){
     auto p=_wgetenv(L"LOCALAPPDATA");
     return std::filesystem::path(p?p:L".")/L"Recompiled"/game;
 }
+// Each title takes a snapshot of the legacy shared profile on first use.
+// Publish the copy only after it is complete. Never modify the shared file,
+// even if another launcher wins the migration race.
+inline std::filesystem::path profilePath(){
+    return home()/L"desktop.ini";
+}
+inline bool ensureProfile(){
+    const auto path=profilePath();
+    std::error_code ec;
+    std::filesystem::create_directories(home(),ec);
+    if(ec)return false;
+    if(std::filesystem::exists(path,ec))return true;
+    const auto legacy=home().parent_path()/L"desktop.ini";
+    if(!std::filesystem::exists(legacy,ec))return !ec;
+    auto temp=home()/(L"desktop."+std::to_wstring(GetCurrentProcessId())+L"."+
+                      std::to_wstring(GetCurrentThreadId())+L".tmp");
+    if(!CopyFileW(legacy.c_str(),temp.c_str(),FALSE))return false;
+    SetFileAttributesW(temp.c_str(),FILE_ATTRIBUTE_NORMAL);
+    if(MoveFileW(temp.c_str(),path.c_str()))return true;
+    DeleteFileW(temp.c_str());
+    return std::filesystem::exists(path,ec);
+}
 inline bool ignoreContact(UINT message,WPARAM key){
 #ifdef WM_POINTERDOWN
     if(message==WM_POINTERDOWN||message==WM_POINTERUPDATE||message==WM_POINTERUP){
@@ -62,13 +84,13 @@ struct Options {
         return rows[i].local || (moon && cameraSetting(i)) ? game : L"Settings";
     }
     Options(){
-        const auto path=home().parent_path()/L"desktop.ini";
+        const bool ready=ensureProfile();
+        const auto path=ready?profilePath():home().parent_path()/L"desktop.ini";
         mapping.persist(path.c_str(),false);
         // Migrate only MM's camera. An existing OOT profile and all other
         // user options survive. Subsequent MM edits are never reset.
-        if(moon && !GetPrivateProfileIntW(game,L"directCameraVersion",0,path.c_str())){
-            std::error_code ec;std::filesystem::create_directories(home().parent_path(),ec);
-            bool ok=!ec;
+        if(ready && moon && !GetPrivateProfileIntW(game,L"directCameraVersion",0,path.c_str())){
+            bool ok=true;
             for(int i=0;i<OptionCount;++i)if(cameraSetting(i)){
                 const int initial=i==k_collision?1:rows[i].base;
                 if(!WritePrivateProfileStringW(game,rows[i].key,std::to_wstring(initial).c_str(),path.c_str()))ok=false;
@@ -85,10 +107,10 @@ struct Options {
         }
     }
     bool save(){
-        std::error_code ec;std::filesystem::create_directories(home(),ec);
-        const auto path=home().parent_path()/L"desktop.ini";
+        if(!ensureProfile())return false;
+        const auto path=profilePath();
         if(!mapping.persist(path.c_str(),true))return false;
-        // Keep another running game’s settings, including its wider camera range.
+        // Preserve settings changed by another instance of this title.
         for(int i=0;i<OptionCount;++i){
             if(v[i]==original[i])continue;
             if(!WritePrivateProfileStringW(section(i),rows[i].key,std::to_wstring(v[i]).c_str(),path.c_str()))return false;

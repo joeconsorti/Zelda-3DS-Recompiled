@@ -1,8 +1,8 @@
 # Zelda 3DS Recompiled: Ocarina of Time & Majora's Mask 3D
 
-**Alpha 0.1.1** adds original maps of Hyrule and Termina to both the Windows x64 and Android arm64 ports. In Majora’s Mask 3D, each region on the map changes as you lift its curse. Once you collect all four boss remains, the entire map stays restored on that save, even after the Song of Time.
+**Alpha 0.1.2** gives each game its own Windows settings, restores mouse control after you close Settings, and improves the non-touch HUD and Ocarina of Time 3D dialogue speed on both platforms.
 
-[Watch the one-minute showcase](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.1-alpha/Zelda-3DS-Recompiled-Alpha-0.1.1.mp4) · [Screenshots](https://github.com/joeconsorti/Zelda-3DS-Recompiled#screenshots) · [Source and build instructions](https://github.com/joeconsorti/Zelda-3DS-Recompiled/blob/v0.1.1-alpha/BUILDING.md)
+[Watch the one-minute showcase](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/Zelda-3DS-Recompiled-Alpha-0.1.2.mp4) · [Screenshots](https://github.com/joeconsorti/Zelda-3DS-Recompiled#screenshots) · [Source and build instructions](https://github.com/joeconsorti/Zelda-3DS-Recompiled/blob/v0.1.2-alpha/BUILDING.md)
 
 ## Downloads
 
@@ -10,8 +10,8 @@
 
 | Game | Android 9+ arm64 | Windows x64 |
 | --- | --- | --- |
-| Ocarina of Time 3D | [Download APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.1-alpha/OOT3D-Alpha-0.1.1-Android-arm64.apk) | [Download ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.1-alpha/OOT3D-Alpha-0.1.1-Windows-x64.zip) |
-| Majora’s Mask 3D | [Download APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.1-alpha/MM3D-Alpha-0.1.1-Android-arm64.apk) | [Download ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.1-alpha/MM3D-Alpha-0.1.1-Windows-x64.zip) |
+| Ocarina of Time 3D | [Download APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/OOT3D-Alpha-0.1.2-Android-arm64.apk) | [Download ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/OOT3D-Alpha-0.1.2-Windows-x64.zip) |
+| Majora’s Mask 3D | [Download APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/MM3D-Alpha-0.1.2-Android-arm64.apk) | [Download ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/MM3D-Alpha-0.1.2-Windows-x64.zip) |
 
 ## Play
 
@@ -24,8 +24,14 @@ Download the package for your game and platform below. Extract the entire Window
 
 ## What changed
 
+- On Windows, each game copies your old shared settings once. After that, changing one game’s settings or bindings leaves the other game alone.
+- On Windows, closing Settings returns the mouse to camera control during gameplay. In menus, you can still move the cursor outside the window.
+- The four item buttons are about 30% smaller when touch controls are hidden.
+- In Ocarina of Time 3D, 2× and Instant dialogue now respect page breaks and prompts. Choose a speed under **Settings → Play**.
+
+## Maps and controls
+
 - Pan and zoom in on 12 Hyrule locations and 20 Termina locations. In Termina the previews reflect the region’s current map state. Travel still requires an activated owl statue.
-- Find **Normal**, **2×** and **Instant** at the top of **Settings → Play → Dialogue speed**. Page breaks and dialogue choices still wait for input.
 - View or remap keyboard, mouse and controller bindings under **Settings → Controls**. On Windows press **F2** to open settings. Use the mouse or right stick for first-person aiming. Android also supports motion aiming.
 - The Windows build of Majora’s Mask includes timing changes for Clock Town. Frame interpolation stays active when selected.
 

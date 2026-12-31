@@ -6,8 +6,7 @@ out.mkdir(exist_ok=True,parents=True)
 def update(name,src):
     p=out/name
     if not p.exists() or p.read_text()!=src:p.write_text(src)
-# Pages contain at most eight rows. The two title sections update the same
-# profile regardless of which executable opened the drawer.
+# Both launchers use this schema, each with its own settings file.
 groups=[
 (0,'Touch','size gap opacity touch pad floating dual labels'),
 (0,'Keyboard and mouse','arrowMove mouseSwap'),

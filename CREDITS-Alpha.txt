@@ -1,5 +1,5 @@
 Zelda 3DS Recompiled: Ocarina of Time & Majora's Mask 3D
-Alpha 0.1.1
+Alpha 0.1.2
 
 Project foundations
   DekUI by tgacquin and contributors    https://github.com/tgacquin/mm3d-dekui

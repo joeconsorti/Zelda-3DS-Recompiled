@@ -84,8 +84,9 @@ Settings
   wheel or X / Y to scroll. Navigate with arrows or D-pad.
   Enter expands a group. Space toggles it. Left and right adjust values.
   Select Done, press F2 or use Escape or B to save and resume.
-  Both Windows titles use %LOCALAPPDATA%\\Recompiled\\desktop.ini.
-  Shared options apply to both games. Home resets the selected setting.
+  Settings live in %LOCALAPPDATA%\\Recompiled\\{game}\\desktop.ini.
+  The first launch copies any old shared profile. Edits affect only this game.
+  Home resets the selected setting.
   Use the status strip to toggle interpolation or export a session report.
   Open Picture to change the rendering resolution or hide frame counts.
   Controls offers mouse sensitivity, an arrow-key movement option, mouse

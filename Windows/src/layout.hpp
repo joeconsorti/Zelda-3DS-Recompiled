@@ -53,10 +53,11 @@ struct Layout {
         return labels[std::max(0,profile)];
     }
     std::wstring section()const{return std::wstring(L"Touch ")+name();}
-    static auto path(){return home().parent_path()/L"desktop.ini";}
+    static auto path(){return profilePath();}
     static std::wstring groupKey(int i){return L"Group"+std::to_wstring(i);}
     bool load(int w,int h){
         int index=identify(w,h);if(profile==index)return false;
+        if(!ensureProfile())return false;
         profile=index;
         auto s=section();auto ini=path();
         auto integer=[&](const wchar_t* key,int value){return int(GetPrivateProfileIntW(s.c_str(),key,value,ini.c_str()));};
@@ -74,8 +75,7 @@ struct Layout {
     }
     bool save(int size,int spacing){
         if(profile<0)return true;
-        std::error_code ec;std::filesystem::create_directories(home().parent_path(),ec);
-        if(ec)return false;
+        if(!ensureProfile())return false;
         auto s=section();auto ini=path();
         auto write=[&](std::wstring k,std::wstring value){
             return WritePrivateProfileStringW(s.c_str(),k.c_str(),value.empty()?nullptr:value.c_str(),ini.c_str());

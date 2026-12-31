@@ -4,6 +4,7 @@
 #include "port/frame.hpp"
 #include "port/render/radar_paper.hpp"
 #include "port/render/item_rings.hpp"
+#include "oot3d/recomp_hud_metrics.h"
 
 namespace saria::port {
 // AOT HUD collector and top-view compositor. Only the compiled lower
@@ -418,7 +419,10 @@ struct MmOverlay {
         }
         // One coordinate per physical slot for the ring, sprite and digits.
         // The touch overlay has its own independently configurable targets.
-        constexpr Anchor padSlots[]={{352,72,18},{352,21,21},{327,46.5f,21},{377,46.5f,18}};
+        namespace metric=OOT3D::RecompHUD;
+        constexpr float k=metric::ItemScale,cx=metric::ItemX,cy=metric::ItemY+k;
+        constexpr Anchor padSlots[]={{cx,cy+metric::ItemDY,18*k},{cx,cy-metric::ItemDY,21*k},
+                                     {cx-metric::ItemDX,cy,21*k},{cx+metric::ItemDX,cy,18*k}};
         // Insert behind the live verbs, after walking all original draws.
         if(actionLayer<n && f.draws.size()<n+127){
             ItemRings::Batch actions;
@@ -435,7 +439,7 @@ struct MmOverlay {
             if(rings.begin(f,Frame::hudTR,layout.vanilla)){
                 for(unsigned i=0;i<4;++i){
                     const auto p=padSlots[i];
-                    rings.add(f,i,p.x,p.y-1,32,hudOpacity);
+                    rings.add(f,i,p.x,p.y-k,metric::Ring,hudOpacity);
                 }
                 f.draws.push_back(rings.d);
             }

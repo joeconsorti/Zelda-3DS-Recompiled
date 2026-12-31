@@ -35,8 +35,8 @@ for game in OOT3D MM3D; do
   printf '202 RCDATA "%s"\n' "$art" >> "$out/game.rc"
   cat >> "$out/game.rc" <<RC
 1 VERSIONINFO
-FILEVERSION 0,1,1,0
-PRODUCTVERSION 0,1,1,0
+FILEVERSION 0,1,2,0
+PRODUCTVERSION 0,1,2,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0x2L
 FILEOS 0x40004L
@@ -47,9 +47,9 @@ BEGIN
     BLOCK "040904b0"
     BEGIN
       VALUE "FileDescription", "$game Recompiled"
-      VALUE "FileVersion", "Alpha 0.1.1"
+      VALUE "FileVersion", "Alpha 0.1.2"
       VALUE "ProductName", "Zelda 3DS Recompiled"
-      VALUE "ProductVersion", "Alpha 0.1.1"
+      VALUE "ProductVersion", "Alpha 0.1.2"
       VALUE "OriginalFilename", "$game.exe"
     END
   END

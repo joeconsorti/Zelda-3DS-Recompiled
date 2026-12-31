@@ -4,6 +4,16 @@
 #include <cmath>
 #include <cstdint>
 namespace desktop {
+// A modal dialog releases the clip and can close outside the game client.
+// Remember mouse ownership through the release of F2 / Done / Escape.
+struct ResumeMouse {
+    bool pending{};
+    void closed(bool mousePlayer,bool cameraEnabled){pending=mousePlayer&&cameraEnabled;}
+    bool request(bool gameplay,bool focused,bool padLook,bool closingInput){
+        if(!gameplay || !focused || padLook)pending=false;
+        return pending && !closingInput;
+    }
+};
 struct Mouse {
     // The MM free camera rebuilds its angular input from last frame's
     // collision-adjusted eye. Keep the raw target separate from that eye,

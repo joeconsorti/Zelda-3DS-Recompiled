@@ -237,10 +237,11 @@ inline ButtonPlacement EffectiveButtons(const Pose& a,const HUDButtons::Layout& 
         cluster.item_icons={0,-3,1.07f};
         cluster.counter_scale=.75f;
         constexpr float scale=RecompHUD::Ring/(RecompHUD::Bezel*HUDButtons::BubbleWidth(HUDButtons::X));
-        cluster.buttons[HUDButtons::X].pose={352+dx,20+dy,scale};
-        cluster.buttons[HUDButtons::Y].pose={327+dx,45.5f+dy,scale};
-        cluster.buttons[HUDButtons::I].pose={352+dx,71+dy,scale};
-        cluster.buttons[HUDButtons::II].pose={377+dx,45.5f+dy,scale};
+        const float cx=RecompHUD::ItemX+dx,cy=RecompHUD::ItemY+dy;
+        cluster.buttons[HUDButtons::X].pose={cx,cy-RecompHUD::ItemDY,scale};
+        cluster.buttons[HUDButtons::Y].pose={cx-RecompHUD::ItemDX,cy,scale};
+        cluster.buttons[HUDButtons::I].pose={cx,cy+RecompHUD::ItemDY,scale};
+        cluster.buttons[HUDButtons::II].pose={cx+RecompHUD::ItemDX,cy,scale};
         cluster.user_items={};
     }
 #endif

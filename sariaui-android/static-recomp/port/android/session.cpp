@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "../platform.hpp"
-#include "../reveal_clock.hpp"
+#include "oot3d/dialogue_speed.h"
 #include "../render/item_rings.hpp"
 #include "../render/hyrule_chart.hpp"
 #include "../render/game_hud.hpp"
@@ -689,7 +689,7 @@ API JNIEXPORT void JNICALL Java_org_saria_port_GameActivity_tune(
     env->GetIntArrayRegion(values,0,std::size(v),v);
     if(env->ExceptionCheck())return;
     saria::port::ItemRings::bindings=v[23]?saria::port::ItemRings::Bindings::ShoulderSwap:saria::port::ItemRings::Bindings::Pad;
-    saria::port::RevealClock::mode=std::clamp(v[22],0,2);
+    OOT3D::DialogueSpeed::mode=std::clamp(v[22],0,2);
     HDFont::SetMode(v[19]==HDFont::Thin?HDFont::Thin:HDFont::Heavy);
     Textboxes::SetSizePercent(v[20]);
     if(auto* session=reinterpret_cast<Session*>(handle))

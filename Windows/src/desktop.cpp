@@ -176,6 +176,7 @@ struct Desktop {
         OOT3D::HUD::nativeSpan.store(span,std::memory_order_relaxed);
     }
     bool locked{},playing{},lastPad{};
+    desktop::ResumeMouse resumeMouse;
     void captureMouse(bool enable,bool reposition=false){
         enable=enable&&window&&active&&GetForegroundWindow()==window&&!IsIconic(window);
         if(enable==locked&&!reposition)return;
@@ -214,6 +215,7 @@ struct Desktop {
         case WM_CANCELMODE:case WM_ENTERSIZEMOVE:case WM_DESTROY:
             self->captureMouse(false);break;
         case WM_KILLFOCUS:
+            self->resumeMouse={};
             self->captureMouse(false);
 #ifdef TERMINA_BOOT
             self->sensors.pause();
@@ -451,8 +453,15 @@ struct Desktop {
         sensors.pause();
         if(atlas)atlas(window,nullptr,nullptr,nullptr,0,false,0,nullptr);
 #endif
+        const bool mousePlayer=!lastPad;
         hideBar();open(window);
-        dx=dy=0;drawer=false;suppressButtons=true;
+        // Do not let dialog movement, button releases or a stale orbit target
+        // become the first camera sample after the modal message loop.
+        dx=dy=wheel=0;fractionX=fractionY=0;desktop::mouse={};
+        drawer=false;suppressButtons=true;promotedMouse=false;
+        active=window==GetFocus() && window==GetForegroundWindow();
+        beat.focused=active;
+        resumeMouse.closed(mousePlayer,cameraMode);
         auto before=options;options=desktop::Options();configure(app);
         bool change=false;
         for(int i=0;i<desktop::OptionCount;++i)
@@ -628,10 +637,13 @@ struct Desktop {
         const bool aiming=OOT3D::Camera::FirstPersonView(aimMemory,app.ram.get(0x5043e0)+0x188);
 #endif
         if(window){
-            const bool allow=(playing||aiming)&&!mapPointer&&cameraMode&&(aiming||options[desktop::k_orbit])&&
-                !drawer&&!suppressButtons&&!(b&12)&&!app.frame.menu&&!app.frame.title;
+            const bool gameplay=(playing||aiming)&&!mapPointer&&cameraMode&&(aiming||options[desktop::k_orbit])&&
+                !drawer&&!app.frame.menu&&!app.frame.title;
             const bool padLook=rx!=0||ry!=0;
-            captureMouse(allow&&inside&&!padLook&&(locked||dx||dy||key(VK_LBUTTON)||key(VK_RBUTTON)));
+            const bool resume=resumeMouse.request(gameplay,active&&!IsIconic(window),padLook,suppressButtons);
+            const bool manualLook=inside&&(locked||dx||dy||key(VK_LBUTTON)||key(VK_RBUTTON));
+            captureMouse(gameplay&&!padLook&&!suppressButtons&&!(b&12)&&(resume||manualLook));
+            if(locked)resumeMouse.pending=false;
             if(!locked)dx=dy=0;
         }
         if(moves && frames>=660 && frames<735){
@@ -650,7 +662,9 @@ struct Desktop {
 #endif
         U touch=b&0x40000?touchSample(160,177,true):0;
         if(suppressButtons){
-            if(!b&&!touch)suppressButtons=false;
+            // Only wait for menu dismissal inputs, never held movement,
+            // targeting or shoulder buttons.
+            suppressButtons=(b&15)!=0 || touch!=0;
             b=touch=0;
         }
 #ifndef TERMINA_BOOT

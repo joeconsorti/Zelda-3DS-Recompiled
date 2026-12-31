@@ -26,7 +26,7 @@ java -XX:-UsePerfData -XX:ActiveProcessorCount=2 -Xmx192m -Djava.io.tmpdir="$out
     $(find "$out/classes" -name '*.class')
 "$tools/aapt2" compile --dir port/android/res -o "$out/resources.zip"
 "$tools/aapt2" link -I "$ANDROID_JAR" --manifest port/android/AndroidManifest.xml --version-code "$version" \
-    --version-name "Alpha 0.1.1" -o "$out/base.apk" "$out/resources.zip"
+    --version-name "Alpha 0.1.2" -o "$out/base.apk" "$out/resources.zip"
 python3 -B - "$out" "$session" "$installer" "$shared" <<'PY'
 from pathlib import Path
 import re,sys,zipfile,subprocess

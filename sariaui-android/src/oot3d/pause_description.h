@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include "oot3d/pause_menu.h"
+#include "oot3d/dialogue_speed.h"
 #include "oot3d/textbox_layout.h"
 #include "oot3d/textbox_close.h"
 #include "oot3d/textbox_open.h"
@@ -98,14 +99,21 @@ struct Hook {
             return;
         }
         if(site==4) {
-            r[6]=r[1]; // Displaced MOV; NPC lettering retains its normal speed.
-            if(supported && updating && r[0]==Message+0xeac && description)
-                r[6]=std::max(r[6],4096u); // Native parser still stops at page/control boundaries.
-            else if(supported && message_updating && advance_candidate &&
-                    r[0]==Message+0xeac && Byte(m,Message+0xf38)==4) {
-                // The click belongs to the previous page. Reveal one native
-                // character now; do not also interpret it as "skip this page".
-                r[6]=1;r[2]=0;
+            r[6]=r[1]; // Displaced MOV at the native parser entry.
+            if(!supported || r[0]!=Message+0xeac)return;
+            if(updating && description){
+                r[6]=std::max(r[6],4096u);
+                return;
+            }
+            if(!message_updating || Byte(m,Message+0xf38)!=4)return;
+            const int speed=DialogueSpeed::mode.load(std::memory_order_relaxed);
+            if(advance_candidate){
+                // The button press acknowledged the previous page. Never
+                // reuse it as a skip on this one.
+                r[6]=speed==2?4096u:1u;
+                r[2]=0;
+            }else if(speed && !r[2] && !description && !PauseMenu::Active(m)){
+                r[6]=DialogueSpeed::budget(speed,r[1],f[1],f[0]);
             }
             return;
         }

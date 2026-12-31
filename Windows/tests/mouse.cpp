@@ -3,6 +3,15 @@
 #include <cassert>
 #include <cstdio>
 int main(){
+    desktop::ResumeMouse resume;
+    resume.closed(true,true);
+    assert(!resume.request(true,true,false,true));
+    assert(resume.request(true,true,false,false));
+    for(int invalid=0;invalid<5;++invalid){
+        resume.closed(invalid!=0,invalid!=1);
+        assert(!resume.request(invalid!=2,invalid!=3,invalid==4,false));
+        assert(!resume.request(true,true,false,false));
+    }
     for(float gain:{.25f,.475f,.83f,1.f,1.1f,2.5f,3.f}){
         desktop::Mouse m;
         long yaw=0,pitch=0;

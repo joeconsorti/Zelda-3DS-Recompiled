@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include "plus_sites.hpp"
-#include "reveal_clock.hpp"
 #include "render/actor_visibility.hpp"
 #include "render/flare.hpp"
 #include "oot3d/pause_input.h"
@@ -15,7 +14,6 @@ namespace saria::port {
 // Only the game thread enters these handlers. Keep all control-flow changes
 // inside the statically compiled entry table, including collision callbacks.
 struct PlusRuntime {
-    RevealClock reveal;
     ResumeHere resume;
     PlusPresentation ui;
     OOT3D::OrbitCamera::Hook orbit;
@@ -35,16 +33,6 @@ struct PlusRuntime {
         using namespace OOT3D;
         PlusMemory m{app.ram};
         resume.poll(app,m);
-        constexpr U msg=0x5c1878;
-        if(RevealClock::mode.load()){
-            const U engine=m.Read(msg+0xeb4).value_or(0)&255;
-            const U play=m.Read(msg+8).value_or(0);
-            if(m.Read(msg)==0x4ed0a0 && (m.Read(msg+0xf38).value_or(0)&255)==4 &&
-               engine>=2 && engine<=4 && !(m.Read(msg+0xec4).value_or(~0u)&0xff0000) &&
-               play && !(m.Read(play+0x18).value_or(~0u)&3) && !PauseMenu::Active(m))
-                reveal.update(m,msg+0xed4,m.Read(msg+0xf40).value_or(0),app.displayTicks,1.f);
-            else reveal={};
-        }
         U& buttons=sample[0];
         const auto now=time(app);
         const int x=int16_t(sample[3]),y=int16_t(sample[3]>>16);
