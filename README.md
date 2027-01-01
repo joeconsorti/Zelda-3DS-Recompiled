@@ -1,6 +1,6 @@
 # Zelda 3DS Recompiled: Ocarina of Time & Majora's Mask 3D
 
-**[Download Alpha 0.1.3](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/tag/v0.1.3-alpha)** · [Watch the showcase](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/Zelda-3DS-Recompiled-Alpha-0.1.2.mp4) · [Quality of life](#quality-of-life-improvements) · [Screenshots](#screenshots) · [Release notes](RELEASE.md) · [Building](BUILDING.md) · [Credits](CREDITS-Alpha.txt)
+**[Download Alpha 0.1.4](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/tag/v0.1.4-alpha)** · [Watch the showcase](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/Zelda-3DS-Recompiled-Alpha-0.1.2.mp4) · [Quality of life](#quality-of-life-improvements) · [Screenshots](#screenshots) · [Release notes](RELEASE.md) · [Building](BUILDING.md) · [Credits](CREDITS-Alpha.txt)
 
 Two 3DS adventures, each playable on a single screen on Windows and Android. The goal is to keep the look, pacing and feel of the original games. The menus fit the screen you use, text stays legible at higher resolutions, and you can decide how much extra detail the world needs.
 
@@ -20,8 +20,8 @@ Both games use **static recompilation**. Before you play, each port translates c
 
 | Game | Tested import baseline | Windows | Android |
 | --- | --- | --- | --- |
-| Ocarina of Time 3D | US Rev 1 | [ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.3-alpha/OOT3D-Alpha-0.1.3-Windows-x64.zip) | [APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.3-alpha/OOT3D-Alpha-0.1.3-Android-arm64.apk) |
-| Majora’s Mask 3D | US Rev 1 | [ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.3-alpha/MM3D-Alpha-0.1.3-Windows-x64.zip) | [APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.3-alpha/MM3D-Alpha-0.1.3-Android-arm64.apk) |
+| Ocarina of Time 3D | US Rev 1 | [ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.4-alpha/OOT3D-Alpha-0.1.4-Windows-x64.zip) | [APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.4-alpha/OOT3D-Alpha-0.1.4-Android-arm64.apk) |
+| Majora’s Mask 3D | US Rev 1 | [ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.4-alpha/MM3D-Alpha-0.1.4-Windows-x64.zip) | [APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.4-alpha/MM3D-Alpha-0.1.4-Android-arm64.apk) |
 
 The Windows Majora’s Mask importer also recognizes a European release when its program matches the supported revision. Regional compatibility is limited. Windows binaries are unsigned. Verify downloads with SHA256SUMS.
 
@@ -77,8 +77,8 @@ Open **Settings** before launch or during play. Use **Play** for movement and di
 
 ### Grass, texture packs and randomizers
 
-- Open **Picture → 3D grass → Grass style** to choose **BOTW Style** (the default) or **Detailed**. Detailed pairs long, smoothly arched leaves with shorter blades. Some tips curl back toward the soil. Both styles use the same terrain, density, distance, and wind settings.
-- Convert existing **Citra / Azahar** textures and compatible **LayeredFS** data mods with the [desktop converter](tools/mods/README.md#convert-existing-3ds-packs). Install the resulting packs through **Mods** on Windows or **Textures & mods** on Android. See the [pack guide](tools/mods/README.md) for supported formats, priorities and instructions for creating your own packs.
+- Open **Picture → 3D grass → Grass style** to choose **BOTW Style** (the default) or **Detailed**. Detailed pairs long, smoothly arched leaves with shorter blades. Some tips curl back toward the soil. Both styles use the same terrain, density, distance, and wind settings. Detailed keeps the closest curves smooth and uses fewer triangles farther away. See the [grass benchmark](tools/grass/README.md) for a repeatable performance test.
+- Convert existing **Citra / Azahar** textures and compatible **LayeredFS** data mods with the [desktop converter](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.4-alpha/Pack-Converter.zip). Install the resulting packs through **Mods** on Windows or **Textures & mods** on Android. See the [pack guide](tools/mods/README.md) for supported formats, priorities and instructions for creating your own packs.
 - Choose **Randomizer** before starting a file to [shuffle optional chest rewards](tools/mods/randomizers/README.md). Each seed has separate slots. Use **Start game** for normal saves. Progression and quest rewards stay in place.
 
 ### Controls by platform

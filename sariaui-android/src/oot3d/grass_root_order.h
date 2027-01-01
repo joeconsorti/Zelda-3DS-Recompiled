@@ -17,6 +17,33 @@ namespace OOT3D::GrassBlades {
 
 class RootOrder {
 public:
+    // Port passes are opaque depth writes, split into blades and cutouts.
+    // Keep the natural tile order if the whole draw fits and all keys are
+    // distinct. Clipping to a quota, equal roots and ambiguous card spans
+    // must still use the original ordered selection below.
+    bool Distinct(const std::vector<Instance>& roots) {
+        if (roots.empty()) return true;
+        if (roots.size()>262144) return false;
+        const auto size=std::bit_ceil(std::max(16u,2u*unsigned(roots.size())));
+        try {
+            slots.assign(size,0);
+        } catch (const std::bad_alloc&) { return false; }
+        auto bits=[](float v) {return std::bit_cast<std::uint32_t>(v==0.f?0.f:v);};
+        for (unsigned i=0;i<roots.size();++i) {
+            const auto& r=roots[i];
+            // Position only is a hint. Always verify the complete key,
+            // including both pieces of cards crossing a triangle boundary.
+            unsigned hash=bits(r.base[0])*0x9e3779b9u + bits(r.base[2])*0x85ebca6bu;
+            hash^=hash>>16;
+            for (unsigned probe=0;;++probe) {
+                auto& slot=slots[(hash+probe*(probe+1)/2)&(size-1)];
+                if (!slot) {slot=i+1;break;}
+                if (probe>=32 || SameRoot(roots[slot-1],r)) return false;
+            }
+        }
+        return true;
+    }
+
     void SortUnique(std::vector<Instance>& roots) {
         // Use comparison sort for small batches and when a full-terrain draw would
         // need over 32 MiB of active sort workspace. Both paths retain every root.
@@ -120,6 +147,7 @@ private:
         }
     }
 
+    std::vector<std::uint32_t> slots;
     std::vector<Index> order, scratch;
     std::vector<Instance> ordered;
 };

@@ -43,7 +43,7 @@ struct Meadow : Blades::PortTopology {
         return settings;
     }
     using Root=Blades::Instance;
-    struct Batch {float push[32]{}; U first,count,distant,cards;};
+    struct Batch {float push[32]{}; U first,count,distant,cards,medium;};
     static_assert(sizeof(Root)==32);
     struct Patch {
         std::weak_ptr<const Geometry> owner;
@@ -52,7 +52,32 @@ struct Meadow : Blades::PortTopology {
         Blades::Settings settings{};
         // Packed once per view, then copied contiguously on repeats.
         std::vector<Root> ribbons,distant,cards;
-        U limit{};
+        U limit{},medium{};
+        // Classify only on a fresh placement. Keep the high-curvature
+        // blades fully sampled for longer and allow for camera reuse.
+        void selectDetail(){
+            medium=0;
+            if(!settings.detailed)return;
+            const auto& w=transform[3];
+            auto split=std::partition(ribbons.begin(),ribbons.end(),[&](const Root& r){
+                const auto& b=r.base;
+                const float depth=w[0]*b[0]+w[1]*b[1]+w[2]*b[2]+w[3];
+                const float seed=r.phase*2.351f;
+                const float range=seed-std::floor(seed)>.45f?7.5f:4.5f;
+                return depth*.96f<=r.height*range+float(travel);
+            });
+            medium=U(ribbons.end()-split);
+        }
+        bool clipped{};
+        // A camera update in an earlier patch can move this patch's upload
+        // offset without changing its view. Repack only when capacity binds.
+        bool fits(U available) {
+            if(limit==available)return true;
+            if(clipped || ribbons.size()+distant.size()+cards.size()>available)return false;
+            limit=available;
+            uploaded=0;
+            return true;
+        }
         Wide uploaded{},placement{},fogPlacement{};
         U fogScene=~0u;
         bool ready{};
@@ -337,7 +362,7 @@ struct Meadow : Blades::PortTopology {
             auto& patch=linear?streams[key]:patches[{frame.meshes[d.mesh-1].get(),d.first,d.firstIndex,d.count,p.texel}];
             if(!linear)patch.owner=frame.meshes[d.mesh-1];
             auto& cache=patch.cache;
-            if(patch.limit!=capacity-used || patch.settings!=settings || !patch.covers(eye,projection)){
+            if(!patch.fits(capacity-used) || patch.settings!=settings || !patch.covers(eye,projection)){
                 patch.ready=false;patch.uploaded=0;
                 // Age tiles only on placement updates. Counting reused frames
                 // here would evict every tile before the next small pan.
@@ -349,15 +374,17 @@ struct Meadow : Blades::PortTopology {
                 if(!cache.Add({Wide(d.firstIndex)<<32|d.count,linear?d.stream.terrain:p.texel},Blades::FullView(guarded,.96f,.96f),
                               capture,[&]{return std::optional{mask};},false))continue;
                 patch.transform=transform;patch.eye=eye;patch.lens=projection;patch.settings=settings;
-                const auto roots=cache.Finish();
+                const auto roots=cache.FinishDraw(capacity-used);
                 patch.limit=capacity-used;
                 patch.filter(roots);
                 // Offscreen tiles must not evict visible roots in a camera pan.
+                patch.clipped=patch.ribbons.size()+patch.distant.size()+patch.cards.size()>patch.limit;
                 size_t left=patch.limit;
                 for(auto* group:{&patch.ribbons,&patch.distant,&patch.cards}){
                     if(group->size()>left)group->resize(left);
                     left-=group->size();
                 }
+                patch.selectDetail();
                 patch.ready=true;
             }
             const U count=U(patch.ribbons.size()+patch.distant.size()+patch.cards.size());
@@ -394,6 +421,7 @@ struct Meadow : Blades::PortTopology {
                 push[31]=frame.pixels[fog];
             }
             batch.count=U(patch.ribbons.size());
+            batch.medium=patch.medium;
             batch.distant=U(patch.distant.size());
             batch.cards=U(patch.cards.size());
             pending.push_back(&patch);

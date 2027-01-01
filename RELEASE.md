@@ -1,8 +1,8 @@
 # Zelda 3DS Recompiled: Ocarina of Time & Majora's Mask 3D
 
-**Alpha 0.1.3** fixes the Windows crash when the Bombers reveal their code in Majora’s Mask 3D. Both games also get stricter checks for the rare cases where compiled code is missing.
+**Alpha 0.1.4** brings Detailed grass, texture and mod packs, an optional chest shuffle and launcher update checks to both games on Windows and Android. Majora’s Mask 3D also gets a new full-screen name entry screen.
 
-[Watch the one-minute showcase](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/Zelda-3DS-Recompiled-Alpha-0.1.2.mp4) · [Screenshots](https://github.com/joeconsorti/Zelda-3DS-Recompiled#screenshots) · [Source and build instructions](https://github.com/joeconsorti/Zelda-3DS-Recompiled/blob/v0.1.3-alpha/BUILDING.md)
+[Watch the one-minute showcase](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.2-alpha/Zelda-3DS-Recompiled-Alpha-0.1.2.mp4) · [Screenshots](https://github.com/joeconsorti/Zelda-3DS-Recompiled#screenshots) · [Source and build instructions](https://github.com/joeconsorti/Zelda-3DS-Recompiled/blob/v0.1.4-alpha/BUILDING.md)
 
 ## Downloads
 
@@ -10,8 +10,10 @@
 
 | Game | Android 9+ arm64 | Windows x64 |
 | --- | --- | --- |
-| Ocarina of Time 3D | [Download APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.3-alpha/OOT3D-Alpha-0.1.3-Android-arm64.apk) | [Download ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.3-alpha/OOT3D-Alpha-0.1.3-Windows-x64.zip) |
-| Majora’s Mask 3D | [Download APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.3-alpha/MM3D-Alpha-0.1.3-Android-arm64.apk) | [Download ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.3-alpha/MM3D-Alpha-0.1.3-Windows-x64.zip) |
+| Ocarina of Time 3D | [Download APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.4-alpha/OOT3D-Alpha-0.1.4-Android-arm64.apk) | [Download ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.4-alpha/OOT3D-Alpha-0.1.4-Windows-x64.zip) |
+| Majora’s Mask 3D | [Download APK](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.4-alpha/MM3D-Alpha-0.1.4-Android-arm64.apk) | [Download ZIP](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.4-alpha/MM3D-Alpha-0.1.4-Windows-x64.zip) |
+
+[Download the optional pack converter](https://github.com/joeconsorti/Zelda-3DS-Recompiled/releases/download/v0.1.4-alpha/Pack-Converter.zip) · [Read the pack guide](https://github.com/joeconsorti/Zelda-3DS-Recompiled/blob/v0.1.4-alpha/tools/mods/README.md)
 
 ## Play
 
@@ -24,12 +26,24 @@ Choose your game and platform from the downloads above. Extract the entire Windo
 
 ## What changed
 
-- **Majora’s Mask 3D** now handles the number reader used in the Bombers scene through a native function on both platforms. It works with emergency recovery switched off in tests.
-- **Both Windows ports** can recover the same small gaps in ARM code as the Android ports. Direct calls now preserve the address needed to resume execution.
-- **All four builds** limit how often the interpreter can step in. It can only handle short, verified calls and must return to compiled code. Invalid memory accesses, failed system services and unrecognized instructions still stop execution.
-- The [quality-of-life guide](https://github.com/joeconsorti/Zelda-3DS-Recompiled#quality-of-life-improvements) lists shared settings, game-specific options and platform controls.
+- **Grass**
 
-If you hit a stop, please include the game, location, platform and what you did just before it happened. Windows saves the diagnostic ZIP beside the EXE when possible. On Android, use **Save ZIP**. Review reports before sharing privately. Keep ROMs, saves and imported data out of public issues.
+  Under **Picture → 3D grass → Grass style**, keep **BOTW Style** for the original look or try **Detailed** for pairs of smooth blades with curved tips. Both styles spend less time ordering distinct roots and can reuse grass placement as the camera moves. Detailed samples each curve less often at midrange. Terrain coverage, distances and density controls stay the same.
+- **Texture and data packs**
+
+  Use the desktop converter once for supported Citra and Azahar texture packs or LayeredFS data replacements. Install the resulting game-specific packs through **Mods** on Windows or **Textures & mods** on Android. Executable plugins and code patches are unsupported.
+- **Optional chest shuffle**
+
+  Choose **Randomizer** before starting a file. This experimental mode shuffles eligible optional chest rewards and leaves progression items in place. Read the [supported rewards and randomizer credits](https://github.com/joeconsorti/Zelda-3DS-Recompiled/blob/v0.1.4-alpha/tools/mods/randomizers/README.md).
+- **Name entry**
+
+  Majora’s Mask 3D uses the single-screen keyboard style from Ocarina of Time 3D.
+- **Launcher updates**
+
+  On launch, the home screen checks GitHub in the background. **Recheck** checks again. Choose **Download** to save the matching package after file size and SHA-256 checks. Installation stays manual. You can play offline.
+- **Upgrading**
+
+  Download this release directly if you use Alpha 0.1.3 or the private Alpha 0.1.4 preview. The update checker only offers versions newer than the installed version.
 
 ## Maps and controls
 
@@ -46,7 +60,7 @@ If you hit a stop, please include the game, location, platform and what you did 
 
 To update on Android, install the matching APK over your existing app. On Windows, extract the package into a fresh folder and keep the complete runtime directory next to the EXE. Back up saves before updating.
 
-These are early builds. Windows executables are unsigned. GPU compatibility and performance vary. The checksum file covers all four downloads.
+These are early builds. Windows executables are unsigned. GPU compatibility and performance vary. The checksum file covers all four game downloads and the converter.
 
 ## Credits
 

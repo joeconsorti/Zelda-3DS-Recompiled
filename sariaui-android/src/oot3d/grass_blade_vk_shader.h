@@ -19,7 +19,10 @@ struct PortTopology {
     static constexpr unsigned detailedStart=distantStart+blockRoots*3;
     static constexpr unsigned primary=12, companion=6;
     static constexpr unsigned detailedIndices=6*(primary+companion)-6;
-    static constexpr unsigned indexBytes=(detailedStart+blockRoots*detailedIndices)*sizeof(unsigned short);
+    static constexpr unsigned mediumStart=detailedStart+blockRoots*detailedIndices;
+    static constexpr unsigned mediumIndices=3*(primary+companion)-6;
+    static_assert(primary%2==0 && companion%2==0);
+    static constexpr unsigned indexBytes=(mediumStart+blockRoots*mediumIndices)*sizeof(unsigned short);
     static_assert(blockRoots*vertexStride<=65536 && 16+2*(primary+companion)+2<=vertexStride);
     static void writeIndices(unsigned char* dst){
         auto* out=reinterpret_cast<unsigned short*>(dst);
@@ -33,13 +36,16 @@ struct PortTopology {
         repeat(distantCorners,3);
         // Pairs along each edge, ending at one pointed vertex per leaf.
         // Keep both tips independent so they can have different curvature.
-        for(unsigned i=0;i<blockRoots;i++){
+        // At intermediate distances sample the same curves at every other
+        // joint. Both tips, the wind inputs and the blade bases stay fixed.
+        for(unsigned step=1;step<=2;step++)for(unsigned i=0;i<blockRoots;i++){
             auto leaf=[&](unsigned start,unsigned steps){
-                for(unsigned j=0;j<steps;j++){
+                for(unsigned j=0;j<steps;j+=step){
                     unsigned short v=static_cast<unsigned short>(i*vertexStride+start+2*j);
-                    *out++=v;*out++=v+1;*out++=v+2;
-                    if(j+1==steps)break;
-                    *out++=v+1;*out++=v+3;*out++=v+2;
+                    unsigned short next=v+2*step;
+                    *out++=v;*out++=v+1;*out++=next;
+                    if(j+step==steps)break;
+                    *out++=v+1;*out++=next+1;*out++=next;
                 }
             };
             leaf(16,primary);

@@ -128,6 +128,19 @@ int main(){
                 assert(tri[k]!=tri[(k+1)%3]);
             }
         }
+        const U medium=Meadow::mediumStart+i*Meadow::mediumIndices;
+        for(U j=0;j<Meadow::mediumIndices;j+=3){
+            const auto* tri=&indices[medium+j];
+            for(U k=0;k<3;k++){
+                assert(tri[k]/Meadow::vertexStride==i);
+                auto v=tri[k]%Meadow::vertexStride;
+                assert(v>=16 && v<=53 && (v<41)==(j<33));
+                assert((v-(v<41?16:41))%4<2);
+                assert(tri[k]!=tri[(k+1)%3]);
+            }
+        }
+        assert(indices[medium+32]%Meadow::vertexStride==40);
+        assert(indices[medium+47]%Meadow::vertexStride==53);
     }
     Meadow::Source maze{"",1,0,true};
     const unsigned char leaf[]={44,65,8,255};
@@ -190,6 +203,39 @@ int main(){
     pose[0][0]=-1;
     assert(!patch.covers(pose,patch.lens));
     assert(!patch.covers(patch.eye,pose));
+    {
+        Meadow::Patch test;
+        test.transform[3][2]=1;
+        Meadow::Root straight{},hook{},near{},far{};
+        straight.height=10;straight.width=1;straight.base[2]=65;
+        hook=straight;hook.base[0]=1;hook.phase=.3f;
+        near=straight;near.base[2]=25;
+        far=hook;far.base[2]=115;
+        test.ribbons={straight,hook,near,far};
+        test.selectDetail();
+        assert(!test.medium);
+        test.settings.detailed=true;
+        test.selectDetail();
+        assert(test.medium==2 && test.ribbons.size()==4);
+        for(unsigned j=0;j<4;j++){
+            auto& r=test.ribbons[j];
+            assert((j<2)==(r.base==hook.base || r.base==near.base));
+        }
+        test.limit=8;test.uploaded=7;
+        assert(test.fits(8) && test.uploaded==7);
+        assert(test.fits(6) && !test.uploaded && test.limit==6);
+        assert(!test.fits(3));
+        test.clipped=true;
+        assert(!test.fits(8));
+        Blades::RootOrder order;
+        auto copy=straight;copy.base[0]=-0.f;copy.phase=2;
+        auto card=copy;card.width=-1;
+        auto span=card;span.shade=1;
+        assert(order.Distinct({straight,hook,near,far,card,span}));
+        assert(!order.Distinct({straight,copy}));
+        assert(!order.Distinct({card,span,card}));
+        assert(!order.Distinct({straight,near,far,hook,straight}));
+    }
     patch.uploaded=42;
     meadow.invalidateUploads();
     assert(!patch.uploaded);

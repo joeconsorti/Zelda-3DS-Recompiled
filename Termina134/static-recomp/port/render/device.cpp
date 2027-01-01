@@ -1644,9 +1644,11 @@ bool Device::render(const Frame& frame,bool generated){
             batch.push[27]=features&Ambient?picture.ao:0.f;
             vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,
                                0,sizeof(batch.push),batch.push);
-            if(batch.push[24]>0)
-                group(batch.first,batch.count,Meadow::detailedStart,Meadow::detailedIndices);
-            else group(batch.first,batch.count,0,Meadow::ribbonIndices);
+            if(batch.push[24]>0){
+                const U full=batch.count-batch.medium;
+                group(batch.first,full,Meadow::detailedStart,Meadow::detailedIndices);
+                group(batch.first+full,batch.medium,Meadow::mediumStart,Meadow::mediumIndices);
+            }else group(batch.first,batch.count,0,Meadow::ribbonIndices);
             const U first=batch.first+batch.count;
             group(first,batch.distant,Meadow::distantStart,3);
         }

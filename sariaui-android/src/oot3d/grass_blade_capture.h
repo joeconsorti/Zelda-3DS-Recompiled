@@ -568,6 +568,11 @@ public:
     }
 
     bool HasBlades() const {return !failed_ && !roots_.empty();}
+    std::span<const Instance> FinishDraw(std::size_t capacity) {
+        if (failed_) return {};
+        if (roots_.size()<=capacity && order_.Distinct(roots_)) return roots_;
+        return Finish();
+    }
     std::span<const Instance> Finish() {
         if (failed_) return {};
         order_.SortUnique(roots_);
